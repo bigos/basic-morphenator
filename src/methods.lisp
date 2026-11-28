@@ -122,4 +122,473 @@ remaining main-axis space evenly across inner gaps."
     (if (member a '(:left :center :right)) a :left)))
 
 (defun resolved-v-align (morph default)
-  (let ((a (
+  (let ((a (and (slot-boundp morph 'v-align) (v-align morph))))
+    (if (member a '(:top :center :bottom)) a default)))
+
+(defun layout-child-main-size (sub dir)
+  "Return SUB's main-axis contribution along DIR: proportional weight or fixed/current size."
+  (let ((spec (layout-spec sub))
+        (ext  (extent sub)))
+    (if (eq dir :horizontal)
+        (cond
+          ((and spec (proportional-width spec)) (values :proportional (proportional-width spec)))
+          ((and spec (fixed-width spec))        (values :fixed (fixed-width spec)))
+          (t                                    (values :fixed (if ext (x ext) 0))))
+        (cond
+          ((and spec (proportional-height spec)) (values :proportional (proportional-height spec)))
+          ((and spec (fixed-height spec))        (values :fixed (fixed-height spec)))
+          (t                                     (values :fixed (if ext (y ext) 0)))))))
+
+(defun layout-tally-children (subs dir)
+  "Return (VALUES fixed-sum prop-sum max-child-w max-child-h) for SUBS along DIR."
+  (let ((fixed-sum 0)
+        (prop-sum 0.0)
+        (max-child-w 0)
+        (max-child-h 0))
+    (dolist (sub subs)
+      (multiple-value-bind (kind val) (layout-child-main-size sub dir)
+        (ecase kind
+          (:proportional (incf prop-sum val))
+          (:fixed        (incf fixed-sum val))))
+      (let ((ext (extent sub)))
+        (setf max-child-w (max max-child-w (if ext (x ext) 0))
+              max-child-h (max max-child-h (if ext (y ext) 0)))))
+    (values fixed-sum prop-sum max-child-w max-child-h)))
+
+(defun layout-fit-cross-axis (morph dir max-child-w max-child-h)
+  "Grow MORPH's cross-axis extent if unconstrained by a fixed or proportional spec."
+  (let ((spec-self (layout-spec morph))
+        (pad-x (layout-padding-x morph))
+        (pad-y (layout-padding-y morph)))
+    (when (and (eq dir :horizontal)
+               (not (and spec-self (fixed-height spec-self)))
+               (not (and spec-self (proportional-height spec-self))))
+      (let* ((ext (ensure-extent morph))
+             (needed-h (+ max-child-h (* 2 pad-y))))
+        (when (< (y ext) needed-h)
+          (setf (y ext) needed-h))))
+    (when (and (eq dir :vertical)
+               (not (and spec-self (fixed-width spec-self)))
+               (not (and spec-self (proportional-width spec-self))))
+      (let* ((ext (ensure-extent morph))
+             (needed-w (+ max-child-w (* 2 pad-x))))
+        (when (< (x ext) needed-w)
+          (setf (x ext) needed-w))))))
+
+(defun layout-child-dimensions (sub dir inner-w inner-h rem prop-sum)
+  "Return (VALUES new-w new-h) for SUB inside a container with inner size (INNER-W, INNER-H).
+  Falls back to 0 when SUB has no EXTENT, rather than signaling."
+  (let ((spec (layout-spec sub))
+        (ext  (extent sub)))
+    (values
+     (cond
+       ((and (eq dir :horizontal) spec (proportional-width spec) (> prop-sum 0))
+        (round (* rem (/ (proportional-width spec) prop-sum))))
+       ((and spec (fixed-width spec))
+        (fixed-width spec))
+       ((and (eq dir :vertical) spec (proportional-width spec))
+        (round (* inner-w (proportional-width spec))))
+       (t (if ext (x ext) 0)))
+     (cond
+       ((and (eq dir :vertical) spec (proportional-height spec) (> prop-sum 0))
+        (round (* rem (/ (proportional-height spec) prop-sum))))
+       ((and spec (fixed-height spec))
+        (fixed-height spec))
+       ((and (eq dir :horizontal) spec (proportional-height spec))
+        (round (* inner-h (proportional-height spec))))
+       (t (if ext (y ext) 0))))))
+
+(defun cross-axis-offset (align pad inner-size child-size)
+  (ecase align
+    ((:top :left)      pad)
+    (:center           (+ pad (max 0 (round (- inner-size child-size) 2))))
+    ((:bottom :right)  (+ pad (max 0 (- inner-size child-size))))))
+
+(defun main-axis-start-and-gap (morph dir subs inner-w inner-h fixed-sum prop-sum)
+  "Return (VALUES start-cursor effective-gap) for SUBS inside MORPH."
+  (let* ((n (length subs))
+         (pad (if (eq dir :horizontal) (layout-padding-x morph) (layout-padding-y morph)))
+         (inner-main (if (eq dir :horizontal) inner-w inner-h))
+         (num-gaps (max 0 (1- n))))
+    (if (and (slot-boundp morph 'proportional-gaps)
+             (proportional-gaps morph)
+             (zerop prop-sum))
+        (let ((gap (if (plusp num-gaps)
+                       (max 0 (/ (- inner-main fixed-sum) num-gaps))
+                       0)))
+          (values (float pad 1.0d0) gap))
+        (let* ((gap (layout-gap morph))
+               (total-gap (* gap num-gaps))
+               (used-main (if (> prop-sum 0)
+                              inner-main
+                              (+ fixed-sum total-gap)))
+               (align (if (eq dir :horizontal)
+                          (resolved-h-align morph)
+                          (resolved-v-align morph :top)))
+               (start (ecase align
+                        ((:left :top)     pad)
+                        (:center          (+ pad (max 0 (round (- inner-main used-main) 2))))
+                        ((:right :bottom) (+ pad (max 0 (- inner-main used-main)))))))
+          (values start gap)))))
+
+(defun layout-place-children (morph subs dir fixed-sum prop-sum)
+  "Resize and position SUBS inside MORPH along DIR and recursively layout each child."
+  (let* ((base-gap (layout-gap morph))
+         (pad-x (layout-padding-x morph))
+         (pad-y (layout-padding-y morph))
+         (n (length subs))
+         (total-gap (* base-gap (max 0 (1- n))))
+         (owner-ext (ensure-extent morph))
+         (inner-w (max 0 (- (x owner-ext) (* 2 pad-x))))
+         (inner-h (max 0 (- (y owner-ext) (* 2 pad-y))))
+         (avail-w (max 0 (- inner-w (if (eq dir :horizontal) total-gap 0))))
+         (avail-h (max 0 (- inner-h (if (eq dir :vertical) total-gap 0))))
+         (rem (max 0 (- (if (eq dir :horizontal) avail-w avail-h) fixed-sum))))
+    (multiple-value-bind (cursor step-gap)
+        (main-axis-start-and-gap morph dir subs inner-w inner-h fixed-sum prop-sum)
+      (dolist (sub subs)
+        (multiple-value-bind (new-w new-h)
+            (layout-child-dimensions sub dir inner-w inner-h rem prop-sum)
+          (let ((ext (ensure-extent sub)))
+            (setf (x ext) new-w
+                  (y ext) new-h))
+          (ecase dir
+            (:horizontal
+             (let ((y-pos (cross-axis-offset (resolved-v-align morph :center)
+                                             pad-y inner-h new-h)))
+               (set-location-xy sub (round cursor) y-pos)
+               (incf cursor (+ new-w step-gap))))
+            (:vertical
+             (let ((x-pos (cross-axis-offset (resolved-h-align morph)
+                                             pad-x inner-w new-w)))
+               (set-location-xy sub x-pos (round cursor))
+               (incf cursor (+ new-h step-gap)))))
+          (layout-submorphs sub))))))
+
+(defmethod layout-submorphs ((morph layout-morph))
+  (let* ((subs (submorphs morph))
+         (dir (direction morph)))
+    (when (> (length subs) 0)
+      (multiple-value-bind (fixed-sum prop-sum max-child-w max-child-h)
+          (layout-tally-children subs dir)
+        (layout-fit-cross-axis morph dir max-child-w max-child-h)
+        (layout-place-children morph subs dir fixed-sum prop-sum)))))
+
+;;; ---------------- mouse-over tracking ---------------------------------------
+(defun process-mouse-over (handler new-chain)
+  (let* ((old (mouse-over-morphs handler))
+         (left    (remove-if (lambda (m) (member m new-chain)) old))
+         (entered (remove-if (lambda (m) (member m old)) new-chain))
+         (changed-p (or left entered (not (equal old new-chain)))))
+    (dolist (m (reverse left))
+      (when (handles-mouse-over-p m)
+        (mouse-leave m)
+        (record-morph-damage m)))
+    (dolist (m entered)
+      (when (handles-mouse-over-p m)
+        (mouse-enter m)
+        (record-morph-damage m)))
+    (setf (mouse-over-morphs handler) new-chain)
+    changed-p))
+
+;;; ================= events ===================================================
+(defun release-world-pressed-morph (world)
+  (when (and world (pressed-morph world))
+    (let ((prev (pressed-morph world)))
+      (setf (is-pressed prev) nil
+            (pressed-morph world) nil)
+      (record-morph-damage prev))))
+
+(defun handle-unhandled-mouse-button (morph event x y world)
+  (declare (ignore morph x y))
+  (when (and world (eq event :released))
+    (release-world-pressed-morph world)))
+
+(defmethod handle-event-mouse-button ((morph morph) (event symbol) button x y)
+  (declare (ignore button))
+  (let ((w (morph-target-world morph)))
+    (when (eq event :pressed)
+      (when w
+        (setf (world-keyboard-focus w) nil)
+        (mark-needs-redraw w)))
+    (when (and w (eq event :released) (pressed-morph w))
+      (mark-needs-redraw w))
+    (handle-unhandled-mouse-button morph event x y w)))
+
+(defmethod handle-event-mouse-button ((morph pluggable-button-morph) (event symbol) button x y)
+  (declare (ignore button))
+  (let ((w (morph-target-world morph)))
+    (case event
+      (:pressed
+       (setf (is-pressed morph) t)
+       (when w
+         (setf (pressed-morph w) morph
+               (world-keyboard-focus w) nil))
+       (record-morph-damage morph))
+      (:released
+       (let ((was-pressed (and w (eq (pressed-morph w) morph)))
+             (inside-p    (contains-point-p morph x y)))
+         (release-world-pressed-morph w)
+         (record-morph-damage morph)
+         (when (and was-pressed inside-p)
+           (when (action-selector morph)
+             (funcall (action-selector morph)))
+           (when (secondary-action-selector morph)
+             (funcall (secondary-action-selector morph)))))))))
+
+(defmethod handle-event-mouse-button ((morph text-model-morph) (event symbol) button x y)
+  (declare (ignore button y))
+  (let ((w (morph-target-world morph)))
+    (case event
+      (:pressed
+       (when w
+         (setf (world-keyboard-focus w) morph))
+       (multiple-value-bind (dx dy) (morph-global-offset morph)
+         (declare (ignore dy))
+         (let ((idx (cursor-index-at-local-x morph (- x dx))))
+           (setf (cursor-pos morph) idx
+                 (selection-start morph) idx
+                 (is-selecting morph) t)))
+       (record-morph-damage morph))
+      (:released
+       (finish-text-selection morph)
+       (record-morph-damage morph)))))
+
+(defun current-keyboard-focus ()
+  (let ((w (current-world)))
+    (and w (world-keyboard-focus w))))
+
+(defun update-text-drag-selection (x)
+  (let ((fm (current-keyboard-focus)))
+    (when (and (typep fm 'text-model-morph) (is-selecting fm))
+      (multiple-value-bind (dx dy) (morph-global-offset fm)
+        (declare (ignore dy))
+        (let* ((old-pos (cursor-pos fm))
+               (new-pos (cursor-index-at-local-x fm (- x dx))))
+          (unless (eql old-pos new-pos)
+            (setf (cursor-pos fm) new-pos)
+            (record-morph-damage fm)
+            t))))))
+
+;;; ---------------focus -------------------------------------------------------
+(defun world-keyboard-focus (world)
+  (when (and world (active-hand world))
+    (keyboard-focus (active-hand world))))
+
+(defun (setf world-keyboard-focus) (morph world)
+  (when (and world (active-hand world))
+    (let ((next-focus (if (and morph (accepts-keyboard-focus-p morph))
+                          morph
+                          nil)))
+      (setf (keyboard-focus (active-hand world)) next-focus))))
+
+(defun morph-has-focus-p (morph)
+  (let ((w (morph-target-world morph)))
+    (and w (eq (world-keyboard-focus w) morph))))
+
+(defun active-text-morph ()
+  (let ((fm (current-keyboard-focus)))
+    (when (and fm (typep fm 'text-model-morph))
+      fm)))
+
+;;; ============= render =======================================================
+(defmethod render ((morph placed-morph))
+  (draw-morph-box morph))
+
+(defmethod render-morph ((morph placed-morph) &optional (ox 0) (oy 0))
+  (let* ((lx (morph-loc-coord morph #'x))
+         (ly (morph-loc-coord morph #'y))
+         (nx (+ ox lx))
+         (ny (+ oy ly)))
+    (when (morph-visible-p morph ox oy)
+      (cairo:save)
+      (cairo:translate lx ly)
+      (unwind-protect
+           (progn
+             (render morph)
+             (dolist (sub (submorphs morph))
+               (render-morph sub nx ny)))
+        (cairo:restore)))))
+
+(defmethod render ((morph label-morph))
+  (let ((txt (render-text-for-color morph)))
+    (when (and (slot-boundp morph 'color) (color morph))
+      (call-next-method))
+    (draw-morph-label morph txt)))
+
+(defmethod render ((morph pluggable-button-morph))
+  (let* ((toggled-p (and (state-selector morph)
+                         (funcall (state-selector morph))))
+         (fill (cond
+                 ((is-pressed morph) "red")
+                 ((mouse-is-over morph) (or (mouse-over-color morph) (color morph)))
+                 (toggled-p (or (mouse-over-color morph) "lime"))
+                 (t (color morph)))))
+    (draw-morph-box morph fill))
+  (draw-morph-label morph (label morph)))
+
+(defun active-tooltip-morph (world)
+  (let* ((hand (and world (active-hand world)))
+         (handler (and hand (mouse-over-handler hand))))
+    (when handler
+      (find-if (lambda (m)
+                 (and (typep m 'placed-morph)
+                      (tooltip m)
+                      (plusp (length (tooltip m)))))
+               (reverse (mouse-over-morphs handler))))))
+
+(defmethod widget-text ((morph text-model-morph))
+  (cond
+    ((text-getter morph)
+     (funcall (text-getter morph) (model morph)))
+    ((and (model morph) (typep (model morph) 'basic-morphenator-model))
+     (or (entered (model morph)) ""))
+    (t
+     (or (text morph) ""))))
+
+(defmethod (setf widget-text) (value (morph text-model-morph))
+  (let ((str (or value "")))
+    (cond
+      ((text-setter morph)
+       (funcall (text-setter morph) str (model morph)))
+      ((and (model morph) (typep (model morph) 'basic-morphenator-model))
+       (setf (entered (model morph)) str))
+      (t
+       (setf (text morph) str)))
+    str))
+
+(defmethod (setf widget-text) :after (value (morph text-model-morph))
+  (declare (ignore value))
+  (invalidate-text-metrics morph))
+
+(defmethod render ((morph text-model-morph))
+  (call-next-method)
+  (let* ((ext (extent morph))
+         (w (x ext))
+         (h (y ext))
+         (pad 4)
+         (txt (format nil "~A" (widget-text morph))))
+    (clamp-cursor morph)
+    (cairo:save)
+    (cairo:rectangle pad 0 (max 0 (- w (* 2 pad))) h)
+    (cairo:clip)
+    (render-prepare-to-show-text morph)
+    (let* ((prefix (subseq txt 0 (cursor-pos morph)))
+           (cursor-x (safe-text-advance-width morph prefix))
+           (total-w (safe-text-advance-width morph txt))
+           (inner-w (max 0 (- w (* 2 pad))))
+           (max-scroll (max 0 (- total-w inner-w))))
+      (when (> (- cursor-x (scroll-x morph)) inner-w)
+        (setf (scroll-x morph) (- cursor-x inner-w)))
+      (when (< (- cursor-x (scroll-x morph)) 0)
+        (setf (scroll-x morph) cursor-x))
+      (setf (scroll-x morph)
+            (max 0 (min (scroll-x morph) max-scroll)))
+      (let ((draw-x (- pad (scroll-x morph))))
+        (multiple-value-bind (sel-s sel-e) (selection-bounds morph)
+          (when sel-s
+            (let* ((x1 (+ draw-x (safe-text-advance-width morph (subseq txt 0 sel-s))))
+                   (x2 (+ draw-x (safe-text-advance-width morph (subseq txt 0 sel-e)))))
+              (gui-color:set-rgba "light blue")
+              (cairo:rectangle x1 3 (- x2 x1) (- h 6))
+              (cairo:fill-path))))
+        (gui-color:set-rgba "red")
+        (cairo:move-to draw-x 15)
+        (cairo:show-text txt)
+        (when (morph-has-focus-p morph)
+          (let ((caret-x (+ draw-x cursor-x)))
+            (gui-color:set-rgba "black")
+            (cairo:set-line-width 1.5)
+            (cairo:move-to caret-x 3)
+            (cairo:line-to caret-x (- h 3))
+            (cairo:stroke)))))
+    (cairo:restore))
+  (when (morph-has-focus-p morph)
+    (let ((ext (extent morph)))
+      (gui-color:set-rgba "blue")
+      (cairo:set-line-width 2.0)
+      (cairo:rectangle 1 1 (- (x ext) 2) (- (y ext) 2))
+      (cairo:stroke))))
+
+;;; ------------ world ---------------------------------------------------------
+(defmethod initialize-instance :after ((morph world-morph) &key)
+  (setf (id morph) 1
+        (owner morph) nil
+        (pressed-morph morph) nil
+        (damage-recorder morph) nil
+        (location morph) (build-location 0 0)
+        (extent morph) (make-instance 'extent
+                                      :x (or (car *window-size*) 600)
+                                      :y (or (cdr *window-size*) 400)))
+  (unless (active-hand morph)
+    (setf (active-hand morph)
+          (make-instance 'hand-morph
+                         :mouse-over-handler (make-instance 'mouse-over-handler)))))
+
+(defun render-tooltip-overlay (world)
+  (let* ((target (active-tooltip-morph world))
+         (hand (and world (active-hand world)))
+         (pos (and hand (hover-position hand))))
+    (when (and target pos)
+      (let* ((text (tooltip target))
+             (pad-x 6)
+             (pad-y 4)
+             (text-w (ceiling (safe-text-advance-width target text)))
+             (box-w (+ text-w (* 2 pad-x)))
+             (box-h 22)
+             (world-ext (extent world))
+             (max-x (max 0 (- (x world-ext) box-w)))
+             (max-y (max 0 (- (y world-ext) box-h)))
+             (bx (min max-x (max 0 (+ (car pos) 12))))
+             (by (min max-y (max 0 (+ (cdr pos) 16)))))
+        (cairo:save)
+        (draw-box-rect bx by box-w box-h "light yellow")
+        (gui-color:set-rgba "black")
+        (cairo:set-line-width 1.0)
+        (cairo:rectangle bx by box-w box-h)
+        (cairo:stroke)
+        (cairo:move-to (+ bx pad-x) (+ by pad-y 12))
+        (cairo:show-text text)
+        (cairo:restore)))))
+
+(defmethod render-world ((morph world-morph))
+  (let ((ext (extent morph)))
+    (when ext
+      (draw-box-rect 0 0 (x ext) (y ext) "grey")
+      (dolist (m (submorphs morph))
+        (render-morph m 0 0))
+      (render-tooltip-overlay morph)))
+  (clear-needs-redraw morph))
+
+(defmethod resize ((morph world-morph) w h)
+  "Resize the world on window resize"
+  (let ((world-ext (ensure-extent morph)))
+    (setf (x world-ext) w
+          (y world-ext) h))
+  (dolist (sub (submorphs morph))
+    (let ((spec (layout-spec sub)))
+      (when spec
+        (let ((ext (ensure-extent sub)))
+          (when (proportional-width spec)
+            (setf (x ext) (round (* w (proportional-width spec)))))
+          (when (proportional-height spec)
+            (setf (y ext) (round (* h (proportional-height spec))))))))
+    (layout-submorphs sub))
+  (record-damage-rect morph 0 0 w h))
+
+;;; =================== other ==================================================
+(defun center-horizontal-children (row)
+  (let* ((subs (submorphs row))
+         (gap (layout-gap row))
+         (pad-x (layout-padding-x row))
+         (row-w (x (ensure-extent row)))
+         (inner-w (max 0 (- row-w (* 2 pad-x))))
+         (children-w (loop for sub in subs
+                           for idx from 0
+                           sum (+ (x (ensure-extent sub))
+                                  (if (> idx 0) gap 0))))
+         (start-x (+ pad-x (max 0 (round (- inner-w children-w) 2))))
+         (cur-x start-x))
+    (dolist (sub subs)
+      (set-location-xy sub cur-x (morph-location-y sub))
+      (incf cur-x (+ (x (ensure-extent sub)) gap)))))
