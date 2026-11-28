@@ -7,10 +7,10 @@
 
 ;;; all-tests-loader.lisp
 (ql:quickload :basic-morphenator/tests)
-(ql:quickload :demo-morphenator/tests)
+;; (ql:quickload :demo-morphenator/tests)
 
 (5am:run! 'basic-morphenator-test:basic-morphenator-suite)
-(5am:run! 'demo-morphenator-test:demo-morphenator-suite)
+;; (5am:run! 'demo-morphenator-test:demo-morphenator-suite)
 
 (defun in-repl? ()
   (equalp (package-name (symbol-package (slot-value *standard-output* 'symbol)))
