@@ -145,4 +145,6 @@
    #:pop-up-in-world
    #:dismiss-menu
    #:active-menus
+   #:update-tooltip-anchor
+   #:clear-tooltip-anchor
    ))
