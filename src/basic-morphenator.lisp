@@ -23,10 +23,6 @@
 
 ;;; ============================================================================
 
-(defclass/std basic-morphenator-window (boxes:boxes-window) ())
-
-;;; ============================================================================
-
 (defun the-model () *basic-morphenator-model*)
 
 (defun the-handler ()
