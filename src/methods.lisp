@@ -170,37 +170,86 @@ after BODY completes."
         (round (* inner-h (proportional-height spec))))
        (t (if ext (y ext) 0))))))
 
+(defun set-layout-alignment (morph &key horizontal vertical)
+  "Set alignment preferences (:left/:center/:right for HORIZONTAL,
+:top/:center/:bottom for VERTICAL) on layout MORPH."
+  (when (and morph (typep morph 'layout-morph))
+    (when horizontal
+      (setf (h-align morph) horizontal))
+    (when vertical
+      (setf (v-align morph) vertical)))
+  morph)
+
+(defun mark-proportional-gaps (morph &optional (prop-p t))
+  "Configure layout MORPH to keep outer padding fixed while splitting
+remaining main-axis space evenly across inner gaps."
+  (when (and morph (typep morph 'layout-morph))
+    (setf (proportional-gaps morph) prop-p))
+  morph)
+
+(defun cross-axis-offset (align pad inner-size child-size)
+  (ecase align
+    ((:top :left)      pad)
+    (:center           (+ pad (max 0 (round (- inner-size child-size) 2))))
+    ((:bottom :right)  (+ pad (max 0 (- inner-size child-size))))))
+
+(defun main-axis-start-and-gap (morph dir subs inner-w inner-h fixed-sum prop-sum)
+  "Return (VALUES start-cursor effective-gap) for SUBS inside MORPH."
+  (let* ((n (length subs))
+         (pad (if (eq dir :horizontal) (layout-padding-x morph) (layout-padding-y morph)))
+         (inner-main (if (eq dir :horizontal) inner-w inner-h))
+         (num-gaps (max 0 (1- n))))
+    (if (and (proportional-gaps morph) (zerop prop-sum))
+        (let ((gap (if (plusp num-gaps)
+                       (max 0 (/ (- inner-main fixed-sum) num-gaps))
+                       0)))
+          (values (float pad 1.0d0) gap))
+        (let* ((gap (layout-gap morph))
+               (total-gap (* gap num-gaps))
+               (used-main (if (> prop-sum 0)
+                              inner-main
+                              (+ fixed-sum total-gap)))
+               (align (if (eq dir :horizontal)
+                          (or (h-align morph) :left)
+                          (or (v-align morph) :top)))
+               (start (ecase align
+                        ((:left :top)     pad)
+                        (:center          (+ pad (max 0 (round (- inner-main used-main) 2))))
+                        ((:right :bottom) (+ pad (max 0 (- inner-main used-main)))))))
+          (values start gap)))))
+
 (defun layout-place-children (morph subs dir fixed-sum prop-sum)
   "Resize and position SUBS inside MORPH along DIR and recursively layout each child."
-  (let* ((gap (layout-gap morph))
+  (let* ((base-gap (layout-gap morph))
          (pad-x (layout-padding-x morph))
          (pad-y (layout-padding-y morph))
          (n (length subs))
-         (total-gap (* gap (max 0 (1- n))))
+         (total-gap (* base-gap (max 0 (1- n))))
          (owner-ext (ensure-extent morph))
-         (owner-w (x owner-ext))
-         (owner-h (y owner-ext))
-         (inner-w (max 0 (- owner-w (* 2 pad-x))))
-         (inner-h (max 0 (- owner-h (* 2 pad-y))))
+         (inner-w (max 0 (- (x owner-ext) (* 2 pad-x))))
+         (inner-h (max 0 (- (y owner-ext) (* 2 pad-y))))
          (avail-w (max 0 (- inner-w (if (eq dir :horizontal) total-gap 0))))
          (avail-h (max 0 (- inner-h (if (eq dir :vertical) total-gap 0))))
-         (rem (max 0 (- (if (eq dir :horizontal) avail-w avail-h) fixed-sum)))
-         (cursor (if (eq dir :horizontal) pad-x pad-y)))
-    (dolist (sub subs)
-      (multiple-value-bind (new-w new-h)
-          (layout-child-dimensions sub dir inner-w inner-h rem prop-sum)
-        (let ((centered-y (+ pad-y (max 0 (round (- inner-h new-h) 2))))
-              (centered-x (+ pad-x (max 0 (round (- inner-w new-w) 2)))))
+         (rem (max 0 (- (if (eq dir :horizontal) avail-w avail-h) fixed-sum))))
+    (multiple-value-bind (cursor step-gap)
+        (main-axis-start-and-gap morph dir subs inner-w inner-h fixed-sum prop-sum)
+      (dolist (sub subs)
+        (multiple-value-bind (new-w new-h)
+            (layout-child-dimensions sub dir inner-w inner-h rem prop-sum)
           (let ((ext (ensure-extent sub)))
             (setf (x ext) new-w
-                  (y ext)  new-h))
+                  (y ext) new-h))
           (ecase dir
             (:horizontal
-             (set-location-xy sub cursor centered-y)
-             (incf cursor (+ new-w gap)))
+             (let ((y-pos (cross-axis-offset (or (v-align morph) :center)
+                                             pad-y inner-h new-h)))
+               (set-location-xy sub (round cursor) y-pos)
+               (incf cursor (+ new-w step-gap))))
             (:vertical
-             (set-location-xy sub centered-x cursor)
-             (incf cursor (+ new-h gap))))
+             (let ((x-pos (cross-axis-offset (or (h-align morph) :left)
+                                             pad-x inner-w new-w)))
+               (set-location-xy sub x-pos (round cursor))
+               (incf cursor (+ new-h step-gap)))))
           (layout-submorphs sub))))))
 
 (defmethod layout-submorphs ((morph layout-morph))

@@ -89,6 +89,11 @@
    #:make-layout-spec
    #:find-the-morph
    #:find-text-morph
+   #:h-align
+   #:v-align
+   #:proportional-gaps
+   #:set-layout-alignment
+   #:mark-proportional-gaps
 
    ;; Rendering, damage & hit-testing
    #:render

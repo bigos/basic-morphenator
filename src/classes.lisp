@@ -98,6 +98,9 @@
    (separation)
    (padding-x :std 0)
    (padding-y :std 0)
+   (h-align :std :left)
+   (v-align :std :nil)
+   (proportional-gaps :std nil)
    (axis-edge-weight)
    (do-adopt-widgets-colour)))
 
