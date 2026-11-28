@@ -227,3 +227,11 @@
    (scroll-x :std 0 :type number)))
 
 ;;; morphic - composite widgets ------------------------------------------------
+(defclass/std menu-morph (layout-morph)
+  ((title :std nil)
+   (stays-up :std nil :type boolean)
+   (target-morph :std nil)))
+
+(defclass/std menu-item-morph (pluggable-button-morph)
+  ((menu :std nil)
+   (is-selected :std nil :type boolean)))
