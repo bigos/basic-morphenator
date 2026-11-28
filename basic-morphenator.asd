@@ -1,11 +1,10 @@
 (defsystem "basic-morphenator"
   :version "0.0.1"
   :author "https://github.com/bigos"
-  :license "PUBLIC DOMAIN"
+  :license "Unlicense"
   :depends-on (#:clops-gui        ; provides `boxes` package
                #:sycamore
                #:closer-mop
-               #:cl-gtk4 #:cl-gdk4 #:cl-glib #:cl-cairo2
                #:defclass-std)
   :pathname "src/"
   :serial T
