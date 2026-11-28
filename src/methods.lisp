@@ -779,3 +779,20 @@ remaining main-axis space evenly across inner gaps."
                       (morph-ancestor-p morph m)
                       (contains-point-p m x y))
             (dismiss-menu m)))))))
+
+(defun update-tooltip-anchor (world x y)
+  "Anchor tooltip at (X, Y) when entering a tooltip-bearing morph, or clear it on exit.
+Return T if the visible tooltip target changed."
+  (let* ((hand (and world (active-hand world)))
+         (target (active-tooltip-morph world))
+         (prev-target (and hand (tooltip-morph hand))))
+    (when hand
+      (setf (hover-position hand) (cons x y))
+      (cond
+        ((null target)
+         (setf (tooltip-morph hand) nil
+               (tooltip-position hand) nil))
+        ((not (eq target prev-target))
+         (setf (tooltip-morph hand) target
+               (tooltip-position hand) (cons x y)))))
+    (not (eq target prev-target))))
