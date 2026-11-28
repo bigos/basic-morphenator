@@ -526,10 +526,10 @@ remaining main-axis space evenly across inner gaps."
                          :mouse-over-handler (make-instance 'mouse-over-handler)))))
 
 (defun render-tooltip-overlay (world)
-  (let* ((target (active-tooltip-morph world))
-         (hand (and world (active-hand world)))
-         (pos (and hand (hover-position hand))))
-    (when (and target pos)
+  (let* ((hand (and world (active-hand world)))
+         (target (and hand (tooltip-morph hand)))
+         (pos (and hand (tooltip-position hand))))
+    (when (and target pos (tooltip target) (plusp (length (tooltip target))))
       (let* ((text (tooltip target))
              (pad-x 6)
              (pad-y 4)
@@ -550,6 +550,7 @@ remaining main-axis space evenly across inner gaps."
         (cairo:move-to (+ bx pad-x) (+ by pad-y 12))
         (cairo:show-text text)
         (cairo:restore)))))
+
 
 (defmethod render-world ((morph world-morph))
   (let ((ext (extent morph)))
@@ -796,3 +797,10 @@ Return T if the visible tooltip target changed."
          (setf (tooltip-morph hand) target
                (tooltip-position hand) (cons x y)))))
     (not (eq target prev-target))))
+
+(defun clear-tooltip-anchor (world)
+  (let ((hand (and world (active-hand world))))
+    (when (and hand (tooltip-morph hand))
+      (setf (tooltip-morph hand) nil
+            (tooltip-position hand) nil)
+      t)))
