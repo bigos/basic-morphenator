@@ -60,7 +60,9 @@
    (prev-full-bounds)
    (grab-morph-data)
    (last-position)
-   (hover-position :std nil)))
+   (hover-position :std nil)
+   (tooltip-morph :std nil)
+   (tooltip-position :std nil)))
 
 (defclass/std paste-up-morph (boxed-morph)
   ((background-image)
