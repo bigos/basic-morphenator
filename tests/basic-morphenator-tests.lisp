@@ -297,3 +297,69 @@
                                           '(:x 10 :y 0 :w 10 :h 10)))
   (is-false (bm::rects-overlap-or-touch-p '(:x 0 :y 0 :w 10 :h 10)
                                           '(:x 11 :y 0 :w 10 :h 10))))
+;;; ======================= pop-up menu tests ================================
+(test menu-morph-build-and-pop-up-in-world
+  "Verify add-menu-title, add-menu-item, add-menu-line, and viewport clamping on pop-up."
+  (let* ((world (make-instance 'bm:world-morph))
+         (menu (make-instance 'bm:menu-morph))
+         (chosen nil))
+    (bm:add-menu-title menu "Choices")
+    (let ((item1 (bm:add-menu-item menu "Inform" (lambda () (setf chosen :inform))))
+          (item2 (bm:add-menu-item menu "Confirm" (lambda () (setf chosen :confirm)))))
+      (is (string= "Choices" (bm:title menu)))
+      (is (eq menu (bm:menu item1)))
+      (is (eq menu (bm:menu item2)))
+      ;; Pop up near bottom-right corner to verify viewport clamping
+      (bm:pop-up-in-world menu world 590 390)
+      (is (eq world (bm:owner menu)))
+      (is (member menu (bm:active-menus world)))
+      (is (<= (+ (bm:x (bm:location menu)) (bm:x (bm:extent menu)))
+              (bm:x (bm:extent world))))
+      (is (<= (+ (bm:y (bm:location menu)) (bm:y (bm:extent menu)))
+              (bm:y (bm:extent world))))
+      (is (null chosen)))))
+
+(test menu-item-click-triggers-action-and-dismisses-menu
+  "Verify pressing and releasing a menu-item-morph runs its action and closes the menu."
+  (let* ((model (make-instance 'bm:basic-morphenator-model))
+         (world (make-instance 'bm:world-morph))
+         (menu (make-instance 'bm:menu-morph))
+         (fired nil)
+         (item (bm:add-menu-item menu "Run" (lambda () (setf fired t)))))
+    (setf bm:*basic-morphenator-model* model
+          (bm:world model) world)
+    (unwind-protect
+         (progn
+           (bm:pop-up-in-world menu world 50 50)
+           (is-true (bm:active-menus world))
+           (multiple-value-bind (ix iy) (bm:morph-global-offset item)
+             (bm:handle-event-mouse-button item :pressed 1 (+ ix 5) (+ iy 5))
+             (is-false fired)
+             (bm:handle-event-mouse-button item :released 1 (+ ix 5) (+ iy 5))
+             (is-true fired)
+             (is (null (bm:owner menu)))
+             (is (null (bm:active-menus world)))))
+      (setf bm:*basic-morphenator-model* nil))))
+
+(test clicking-outside-menu-dismisses-it
+  "Verify pressing a morph outside a transient menu dismisses the menu."
+  (let* ((model (make-instance 'bm:basic-morphenator-model))
+         (world (make-instance 'bm:world-morph))
+         (bg (make-instance 'bm:boxed-morph
+                            :color "gray"
+                            :location (make-instance 'bm:location :x 0 :y 0)
+                            :extent (make-instance 'bm:extent :x 600 :y 400)))
+         (menu (make-instance 'bm:menu-morph)))
+    (setf bm:*basic-morphenator-model* model
+          (bm:world model) world)
+    (unwind-protect
+         (progn
+           (bm:add-morph world bg)
+           (bm:add-menu-item menu "Option" (lambda () nil))
+           (bm:pop-up-in-world menu world 200 200)
+           (is (= 1 (length (bm:active-menus world))))
+           ;; Click at (10, 10), well outside the menu at (200, 200)
+           (bm:handle-event-mouse-button bg :pressed 1 10 10)
+           (is (null (bm:active-menus world)))
+           (is (null (bm:owner menu))))
+      (setf bm:*basic-morphenator-model* nil))))

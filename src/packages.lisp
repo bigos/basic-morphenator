@@ -129,4 +129,20 @@
    #:safe-text-advance-width
    #:printable-input-p
    #:backspace-key-p
-   #:return-key-p))
+   #:return-key-p
+
+   ;; Menu classes & helpers
+   #:menu-morph
+   #:menu-item-morph
+   #:title
+   #:stays-up
+   #:target-morph
+   #:menu
+   #:is-selected
+   #:add-menu-title
+   #:add-menu-item
+   #:add-menu-line
+   #:pop-up-in-world
+   #:dismiss-menu
+   #:active-menus
+   ))
