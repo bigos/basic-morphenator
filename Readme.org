@@ -26,5 +26,7 @@ sudo apt install libgtk-4-dev libgirepository-2.0-dev libgtk-4-doc
   (asdf:test-system "basic-morphenator")
 #+end_src
 
-** next task
-https://drcuis.github.io/DesignGUI/Menu.html
+** companion project
+We have a project with demo scenes that illustrates the progress of this framework,
+
+https://github.com/bigos/demo-morphenator
