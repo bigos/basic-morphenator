@@ -206,16 +206,20 @@ Record damage for old/new tooltip rects and return T if the visible tooltip targ
 
 (defmethod render-world ((morph world-morph))
   (let ((ext (extent morph))
-        (rects (damage-recorder morph)))
+        (rects (damage-recorder morph))
+        (the-context (active-cairo-context)))
     (when ext
       (if (and rects (active-cairo-context))
           (progn
             (cairo:save)
+            (warn "========= ~s ~s" the-context rects)
             (unwind-protect
                  (progn
+                   (warn "^^^^^^^^^^^^^^ ~s"
+                         (cairo:pixel-based-p the-context))
                    ;; TODO commenting out this line hides the rendering problem
                    ;; it may be fixed by rewriting apply-damage-clip
-                   ;; (apply-damage-clip rects)
+                   (apply-damage-clip rects)
                    (draw-box-rect 0 0 (x ext) (y ext) "grey")
                    (dolist (m (submorphs morph))
                      (render-morph m 0 0)))
