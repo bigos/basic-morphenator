@@ -5,12 +5,6 @@
 ;;; ============================================================================
 ;;; Low-level damage tracking: dirty-rectangle bookkeeping, viewport clamping,
 ;;; redraw-flag helpers, and per-morph damage recording.
-;;;
-;;; Loaded after geometry.lisp (record-morph-damage needs morph-global-offset)
-;;; and after classes.lisp (needs world-morph, extent, damage-recorder,
-;;; needs-redraw-p). Before both methods.lisp and helpers.lisp so that
-;;; record-damage-rect / record-morph-damage / mark-needs-redraw / viewport-bounds
-;;; are visible without forward references.
 ;;; ============================================================================
 
 ;;; ---------------- redraw flags ----------------------------------------------

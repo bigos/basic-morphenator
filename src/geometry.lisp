@@ -5,11 +5,6 @@
 ;;; ============================================================================
 ;;; Morph geometry: local coordinates, global offsets, and the location
 ;;; machinery that layout uses to place children.
-;;;
-;;; Loaded after classes.lisp (needs morph, placed-morph, layout-morph,
-;;; location, extent) and before damage.lisp (record-morph-damage needs
-;;; morph-global-offset) and before methods.lisp (add-morph needs
-;;; refresh-location; layout-submorphs needs set-location-xy).
 ;;; ============================================================================
 
 ;;; ---------------- location construction -------------------------------------
