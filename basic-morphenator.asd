@@ -8,17 +8,22 @@
                #:defclass-std)
   :pathname "src/"
   :serial T
-  :components ((:file "packages")
-               (:file "basic-morphenator")
-               (:file "classes")
-               (:file "gui-color")
-               (:file "geometry")
-               (:file "damage")
-               (:file "protocols")
-               (:file "text")
-               (:file "drawing")
-               (:file "helpers")
-               (:file "methods"))
+:components ((:module "src"
+                :serial t
+                :components ((:file "packages")
+                             (:file "helpers")
+                             (:file "classes")
+                             (:file "basic-morphenator")
+                             (:file "geometry")
+                             (:file "damage")
+                             (:file "text")
+                             (:file "drawing")
+                             (:file "protocols")
+                             (:file "layout")
+                             (:file "events")
+                             (:file "rendering")
+                             (:file "menus")
+                             (:file "text-editing"))))
   :in-order-to ((test-op (test-op "basic-morphenator/tests")))
   :description "Cuis-style Morphic GUI foundation for clops (framework only).")
 
