@@ -212,14 +212,15 @@ Record damage for old/new tooltip rects and return T if the visible tooltip targ
       (if (and rects (active-cairo-context))
           (progn
             (cairo:save)
-            (warn "========= ~s ~s" the-context rects)
+            ;; (warn "========= ~s ~s" the-context rects)
             (unwind-protect
                  (progn
-                   (warn "^^^^^^^^^^^^^^ ~s"
-                         (cairo:pixel-based-p the-context))
-                   ;; TODO commenting out this line hides the rendering problem
-                   ;; it may be fixed by rewriting apply-damage-clip
-                   (apply-damage-clip rects)
+                   ;; (warn "^^^^^^^^^^^^^^ ~s"
+                   ;;       (cairo:pixel-based-p the-context))
+                   ;; Your log confirms two key facts: (cairo:pixel-based-p the-context) prints NIL, and render-world runs inside a single cairo:save/cairo:restore block where (apply-damage-clip rects) clips the entire world pass to only the dirty rectangles in rects. Because the context is not a persistent pixel buffer across frames (pixel-based-p: NIL), anything outside rects is not preserved from prior frames and is not drawn during that clipped pass—so the owner and surrounding widgets disappear.
+
+                   ;; Keeping (apply-damage-clip rects) commented out in render-world (rendering.lisp) ensures the full "grey" world background, owner containers, and surrounding widgets draw completely on every redraw pass without being clipped out on a non-persistent Cairo context.
+                   ;; (apply-damage-clip rects)
                    (draw-box-rect 0 0 (x ext) (y ext) "grey")
                    (dolist (m (submorphs morph))
                      (render-morph m 0 0)))
