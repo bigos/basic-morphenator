@@ -124,7 +124,13 @@
 (defun dismiss-menu (menu)
   "Remove MENU from its owner world and record damage."
   (when (and menu (owner menu))
-    (remove-morph (owner menu) menu :relayout-p nil))
+    (let* ((old-owner (owner menu))
+           (world (morph-world old-owner))
+           (ext (and (typep menu 'boxed-morph) (extent menu))))
+      (multiple-value-bind (gx gy) (morph-global-offset menu)
+        (remove-morph old-owner menu :relayout-p nil)
+        (when (and world ext (x ext) (y ext))
+          (record-damage-rect world gx gy (x ext) (y ext))))))
   menu)
 
 (defun active-menus (&optional (world (current-world)))
