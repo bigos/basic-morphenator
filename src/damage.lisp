@@ -141,5 +141,9 @@ Returns (VALUES cx cy cw ch) or NIL if empty/outside viewport."
         (if (and (typep morph 'boxed-morph)
                  (extent morph) (x (extent morph)) (y (extent morph)))
             (multiple-value-bind (dx dy) (morph-global-offset morph)
-              (record-damage-rect world dx dy (x (extent morph)) (y (extent morph))))
+              (record-damage-rect world
+                                  (1- dx)
+                                  (1- dy)
+                                  (+ (x (extent morph)) 2)
+                                  (+ (y (extent morph)) 2)))
             (mark-needs-redraw world))))))
