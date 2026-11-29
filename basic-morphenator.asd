@@ -20,8 +20,7 @@
                (:file "layout")
                (:file "events")
                (:file "rendering")
-               (:file "menus")
-               (:file "text-editing"))
+               (:file "menus"))
   :in-order-to ((test-op (test-op "basic-morphenator/tests")))
   :description "Cuis-style Morphic GUI foundation for clops (framework only).")
 
