@@ -1,0 +1,248 @@
+(declaim (optimize (speed 1) (safety 3) (debug 3)))
+
+(in-package #:basic-morphenator)
+
+;;; ============= widget rendering =============================================
+(defmethod render ((morph placed-morph))
+  (draw-morph-box morph))
+
+(defmethod render-morph ((morph placed-morph) &optional (ox 0) (oy 0))
+  (when (morph-visible-p morph ox oy)
+    (multiple-value-bind (nx ny) (morph-child-offset morph ox oy)
+      (let ((lx (- nx ox))
+            (ly (- ny oy)))
+        (cairo:save)
+        (cairo:translate lx ly)
+        (unwind-protect
+             (progn
+               (render morph)
+               (dolist (sub (submorphs morph))
+                 (render-morph sub nx ny)))
+          (cairo:restore))))))
+
+(defmethod render ((morph label-morph))
+  (let ((txt (render-text-for-color morph)))
+    (when (and (slot-boundp morph 'color) (color morph))
+      (call-next-method))
+    (draw-morph-label morph txt)))
+
+(defmethod render ((morph pluggable-button-morph))
+  (let* ((toggled-p (and (state-selector morph)
+                         (funcall (state-selector morph))))
+         (fill (cond
+                 ((is-pressed morph) "red")
+                 ((mouse-is-over morph) (or (mouse-over-color morph) (color morph)))
+                 (toggled-p (or (mouse-over-color morph) "lime"))
+                 (t (color morph)))))
+    (draw-morph-box morph fill))
+  (draw-morph-label morph (label morph)))
+
+(defmethod widget-text ((morph text-model-morph))
+  (cond
+    ((text-getter morph)
+     (funcall (text-getter morph) (model morph)))
+    ((and (model morph) (typep (model morph) 'basic-morphenator-model))
+     (or (entered (model morph)) ""))
+    (t
+     (or (text morph) ""))))
+
+(defmethod (setf widget-text) (value (morph text-model-morph))
+  (let ((str (or value "")))
+    (cond
+      ((text-setter morph)
+       (funcall (text-setter morph) str (model morph)))
+      ((and (model morph) (typep (model morph) 'basic-morphenator-model))
+       (setf (entered (model morph)) str))
+      (t
+       (setf (text morph) str)))
+    str))
+
+(defmethod (setf widget-text) :after (value (morph text-model-morph))
+  (declare (ignore value))
+  (invalidate-text-metrics morph))
+
+(defmethod render ((morph text-model-morph))
+  (call-next-method)
+  (let* ((ext (extent morph))
+         (w (x ext))
+         (h (y ext))
+         (pad 4)
+         (txt (format nil "~A" (widget-text morph))))
+    (clamp-cursor morph)
+    (cairo:save)
+    (cairo:rectangle pad 0 (max 0 (- w (* 2 pad))) h)
+    (cairo:clip)
+    (render-prepare-to-show-text morph)
+    (let* ((prefix (subseq txt 0 (cursor-pos morph)))
+           (cursor-x (safe-text-advance-width morph prefix))
+           (total-w (safe-text-advance-width morph txt))
+           (inner-w (max 0 (- w (* 2 pad))))
+           (max-scroll (max 0 (- total-w inner-w))))
+      (when (> (- cursor-x (scroll-x morph)) inner-w)
+        (setf (scroll-x morph) (- cursor-x inner-w)))
+      (when (< (- cursor-x (scroll-x morph)) 0)
+        (setf (scroll-x morph) cursor-x))
+      (setf (scroll-x morph)
+            (max 0 (min (scroll-x morph) max-scroll)))
+      (let ((draw-x (- pad (scroll-x morph)))
+            (baseline-y (font-baseline-y (nth-value 1 (resolve-font-spec morph)))))
+        (multiple-value-bind (sel-s sel-e) (selection-bounds morph)
+          (when sel-s
+            (let* ((x1 (+ draw-x (safe-text-advance-width morph (subseq txt 0 sel-s))))
+                   (x2 (+ draw-x (safe-text-advance-width morph (subseq txt 0 sel-e)))))
+              (gui-color:set-rgba "light blue")
+              (cairo:rectangle x1 3 (- x2 x1) (- h 6))
+              (cairo:fill-path))))
+        (gui-color:set-rgba "red")
+        (cairo:move-to draw-x baseline-y)
+        (cairo:show-text txt)
+        (when (morph-has-focus-p morph)
+          (let ((caret-x (+ draw-x cursor-x)))
+            (gui-color:set-rgba "black")
+            (cairo:set-line-width 1.5)
+            (cairo:move-to caret-x 3)
+            (cairo:line-to caret-x (- h 3))
+            (cairo:stroke)))))
+    (cairo:restore))
+  (when (morph-has-focus-p morph)
+    (let ((ext (extent morph)))
+      (gui-color:set-rgba "blue")
+      (cairo:set-line-width 2.0)
+      (cairo:rectangle 1 1 (- (x ext) 2) (- (y ext) 2))
+      (cairo:stroke))))
+
+;;; ------------ world & tooltips ----------------------------------------------
+(defmethod initialize-instance :after ((morph world-morph) &key)
+  (setf (id morph) 1
+        (owner morph) nil
+        (pressed-morph morph) nil
+        (damage-recorder morph) nil
+        (location morph) (build-location 0 0)
+        (extent morph) (make-instance 'extent
+                                      :x (or (car *window-size*) 600)
+                                      :y (or (cdr *window-size*) 400)))
+  (unless (active-hand morph)
+    (setf (active-hand morph)
+          (make-instance 'hand-morph
+                         :mouse-over-handler (make-instance 'mouse-over-handler)))))
+
+(defun active-tooltip-morph (world)
+  (let* ((hand (and world (active-hand world)))
+         (handler (and hand (mouse-over-handler hand))))
+    (when handler
+      (find-if (lambda (m)
+                 (and (typep m 'placed-morph)
+                      (tooltip m)
+                      (plusp (length (tooltip m)))))
+               (reverse (mouse-over-morphs handler))))))
+
+(defun tooltip-box-rect (world target pos)
+  "Return (VALUES bx by box-w box-h) for TARGET's tooltip anchored at POS."
+  (let* ((text (tooltip target))
+         (pad-x 6)
+         (text-w (ceiling (safe-text-advance-width target text)))
+         (box-w (+ text-w (* 2 pad-x)))
+         (box-h 22)
+         (world-ext (extent world))
+         (max-x (max 0 (- (x world-ext) box-w)))
+         (max-y (max 0 (- (y world-ext) box-h))))
+    (values (min max-x (max 0 (+ (car pos) 12)))
+            (min max-y (max 0 (+ (cdr pos) 16)))
+            box-w
+            box-h)))
+
+(defun record-tooltip-damage (world)
+  "Record the current tooltip's bounding box (including 1px stroke) on WORLD."
+  (let* ((hand (and world (active-hand world)))
+         (target (and hand (tooltip-morph hand)))
+         (pos (and hand (tooltip-position hand))))
+    (when (and target pos (tooltip target) (plusp (length (tooltip target))))
+      (multiple-value-bind (bx by bw bh) (tooltip-box-rect world target pos)
+        (record-damage-rect world (1- bx) (1- by) (+ bw 2) (+ bh 2))))))
+
+(defun render-tooltip-overlay (world)
+  (let* ((hand (and world (active-hand world)))
+         (target (and hand (tooltip-morph hand)))
+         (pos (and hand (tooltip-position hand))))
+    (when (and target pos (tooltip target) (plusp (length (tooltip target))))
+      (multiple-value-bind (bx by box-w box-h) (tooltip-box-rect world target pos)
+        (let ((pad-x 6)
+              (pad-y 4))
+          (cairo:save)
+          (draw-box-rect bx by box-w box-h "light yellow")
+          (gui-color:set-rgba "black")
+          (cairo:set-line-width 1.0)
+          (cairo:rectangle bx by box-w box-h)
+          (cairo:stroke)
+          (cairo:move-to (+ bx pad-x) (+ by pad-y 12))
+          (cairo:show-text (tooltip target))
+          (cairo:restore))))))
+
+(defun update-tooltip-anchor (world x y)
+  "Anchor tooltip at (X, Y) when entering a tooltip-bearing morph, or clear it on exit.
+Record damage for old/new tooltip rects and return T if the visible tooltip target changed."
+  (let* ((hand (and world (active-hand world)))
+         (target (active-tooltip-morph world))
+         (prev-target (and hand (tooltip-morph hand))))
+    (when hand
+      (setf (hover-position hand) (cons x y))
+      (cond
+        ((null target)
+         (when prev-target
+           (record-tooltip-damage world)
+           (setf (tooltip-morph hand) nil
+                 (tooltip-position hand) nil)))
+        ((not (eq target prev-target))
+         (when prev-target
+           (record-tooltip-damage world))
+         (setf (tooltip-morph hand) target
+               (tooltip-position hand) (cons x y))
+         (record-tooltip-damage world))))
+    (not (eq target prev-target))))
+
+(defun clear-tooltip-anchor (world)
+  "Clear any active tooltip on WORLD and record damage for its old bounding box."
+  (let ((hand (and world (active-hand world))))
+    (when (and hand (tooltip-morph hand))
+      (record-tooltip-damage world)
+      (setf (tooltip-morph hand) nil
+            (tooltip-position hand) nil)
+      t)))
+
+(defmethod render-world ((morph world-morph))
+  (let ((ext (extent morph))
+        (rects (damage-recorder morph)))
+    (when ext
+      (if (and rects (active-cairo-context))
+          (progn
+            (cairo:save)
+            (unwind-protect
+                 (progn
+                   (apply-damage-clip rects)
+                   (draw-box-rect 0 0 (x ext) (y ext) "grey")
+                   (dolist (m (submorphs morph))
+                     (render-morph m 0 0)))
+              (cairo:restore))
+            (render-tooltip-overlay morph))
+          (progn
+            (draw-box-rect 0 0 (x ext) (y ext) "grey")
+            (dolist (m (submorphs morph))
+              (render-morph m 0 0))
+            (render-tooltip-overlay morph)))))
+  (clear-needs-redraw morph))
+
+(defmethod resize ((morph world-morph) w h)
+  "Resize the world on window resize"
+  (let ((world-ext (ensure-extent morph)))
+    (setf (x world-ext) w
+          (y world-ext) h))
+  (dolist (sub (submorphs morph))
+    (let ((spec (layout-spec sub)))
+      (when spec
+        (let ((ext (ensure-extent sub)))
+          (when (proportional-width spec)
+            (setf (x ext) (round (* w (proportional-width spec)))))
+          (when (proportional-height spec)
+            (setf (y ext) (round (* h (proportional-height spec))))))))
+    (layout-submorphs sub))
+  (record-damage-rect morph 0 0 w h))
