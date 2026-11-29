@@ -114,6 +114,21 @@ Returns (VALUES cx cy cw ch) or NIL if empty/outside viewport."
 
 (defun apply-damage-clip (rects)
   "Add each plist rectangle in RECTS to the active Cairo path and clip to their union."
+  (format *trace-output* "~&[apply-damage-clip] rects=~S ctx=~S~%" rects (active-cairo-context))
+  (when (and rects (active-cairo-context))
+    (dolist (r rects)
+      (cairo:rectangle (getf r :x)
+                       (getf r :y)
+                       (getf r :w)
+                       (getf r :h)))
+    (finish-output *trace-output*)
+    (cairo:clip)))
+
+(defun apply-damage-clip (rects)
+  "Add each plist rectangle in RECTS to the active Cairo path and clip to their union."
+  (format *trace-output* "~&[apply-damage-clip] rects=~S ctx=~S~%"
+          rects (active-cairo-context))
+  (finish-output *trace-output*)
   (when (and rects (active-cairo-context))
     (dolist (r rects)
       (cairo:rectangle (getf r :x)
