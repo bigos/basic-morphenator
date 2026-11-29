@@ -2,10 +2,8 @@
 
 (in-package #:basic-morphenator)
 
-(defclass/std basic-morphenator-model (boxes:model)
-  ((world)
-   (entered :std "" :type string)
-   (greeted :type (or null string))))
+(defclass basic-morphenator-model ()
+  ((world :initarg :world :initform nil :accessor world)))
 
 (defclass/std location ()
   ((x :std 0)

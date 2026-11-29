@@ -38,23 +38,15 @@
   (draw-morph-label morph (label morph)))
 
 (defmethod widget-text ((morph text-model-morph))
-  (cond
-    ((text-getter morph)
-     (funcall (text-getter morph) (model morph)))
-    ((and (model morph) (typep (model morph) 'basic-morphenator-model))
-     (or (entered (model morph)) ""))
-    (t
-     (or (text morph) ""))))
+  (if (text-getter morph)
+      (funcall (text-getter morph) (model morph))
+      (or (text morph) "")))
 
 (defmethod (setf widget-text) (value (morph text-model-morph))
   (let ((str (or value "")))
-    (cond
-      ((text-setter morph)
-       (funcall (text-setter morph) str (model morph)))
-      ((and (model morph) (typep (model morph) 'basic-morphenator-model))
-       (setf (entered (model morph)) str))
-      (t
-       (setf (text morph) str)))
+    (if (text-setter morph)
+        (funcall (text-setter morph) str (model morph))
+        (setf (text morph) str))
     str))
 
 (defmethod (setf widget-text) :after (value (morph text-model-morph))

@@ -11,7 +11,6 @@
    #:current-world
    #:morph-world
    #:morph-target-world
-   #:greet-me
    #:new-file
 
    ;; Classes
@@ -38,8 +37,6 @@
    #:x
    #:y
    #:world
-   #:entered
-   #:greeted
    #:owner
    #:submorphs
    #:properties
