@@ -4,19 +4,20 @@
 ;; cd ~/Programming/Lisp/basic-morphenator/tests/
 ;; sbcl --load ./all-tests-loader.lisp
 
+;;; all-tests-loader.lisp (basic-morphenator standalone)
+;;; Run with:
+;;;   cd ~/Programming/Lisp/basic-morphenator/tests/
+;;;   sbcl --load ./all-tests-loader.lisp
 
-;;; all-tests-loader.lisp
-(ql:quickload :basic-morphenator/tests)
-;; (ql:quickload :demo-morphenator/tests)
+(defun in-repl-p ()
+  (or (find-package :swank)
+      (find-package :slynk)))
 
-(5am:run! 'basic-morphenator-test:basic-morphenator-suite)
-;; (5am:run! 'demo-morphenator-test:demo-morphenator-suite)
+(setf 5am:*on-error* (if (in-repl-p) :debug :backtrace))
 
-(defun in-repl? ()
-  (equalp (package-name (symbol-package (slot-value *standard-output* 'symbol)))
-          "SWANK"))
-
-(if (in-repl?)
-    (warn "finished running the tests in REPL")
-    (progn (warn "finished running the tests in the terminal, quitting")
-           (sb-ext:quit)))
+(let ((ok (5am:run! 'basic-morphenator-test:basic-morphenator-suite)))
+  (if (in-repl-p)
+      (warn "Finished running basic-morphenator tests in REPL (all passed: ~A)" ok)
+      (progn
+        (warn "Finished running basic-morphenator tests in terminal, quitting (all passed: ~A)" ok)
+        (sb-ext:exit :code (if ok 0 1)))))

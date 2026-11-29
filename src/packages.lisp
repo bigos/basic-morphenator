@@ -1,7 +1,6 @@
 (defpackage #:basic-morphenator
   (:use #:cl)
   (:import-from #:defclass-std #:defclass/std)
-  (:import-from #:boxes #:width #:height)
   (:export
    ;; Special variables & world/model lookup
    #:*basic-morphenator-model*
