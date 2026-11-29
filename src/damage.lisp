@@ -45,6 +45,10 @@
 (defun clamp-rect-to-viewport (x y w h world)
   "Normalize and clamp rectangle [X, X+W) x [Y, Y+H) to WORLD's viewport when known.
 Returns (VALUES cx cy cw ch) or NIL if empty/outside viewport."
+  (assert (and (realp x) (realp y) (realp w) (realp h))
+          (x y w h)
+          "clamp-rect-to-viewport requires real coordinates/sizes, got (~S ~S ~S ~S)."
+          x y w h)
   (let* ((x1 (min x (+ x w)))
          (y1 (min y (+ y h)))
          (x2 (max x (+ x w)))
@@ -59,6 +63,7 @@ Returns (VALUES cx cy cw ch) or NIL if empty/outside viewport."
       (let ((cw (- x2 x1))
             (ch (- y2 y1)))
         (when (and (> cw 0) (> ch 0))
+          (assert (and (realp cx) (realp cy) (> cw 0) (> ch 0)))
           (values x1 y1 cw ch))))))
 
 ;;; ---------------- rect plists -----------------------------------------------
