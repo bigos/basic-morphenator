@@ -2,6 +2,8 @@
 
 (in-package #:basic-morphenator)
 
+(declaim (ftype (function (t) t) clear-tooltip-anchor))
+
 (defvar *deferred-layout-morphs* nil
   "When non-NIL (a hash-table of morph -> t), defer immediate layout-submorphs calls
 during add-morph and flush them at the end of with-deferred-layout.")
@@ -519,7 +521,8 @@ remaining main-axis space evenly across inner gaps."
         (setf (scroll-x morph) cursor-x))
       (setf (scroll-x morph)
             (max 0 (min (scroll-x morph) max-scroll)))
-      (let ((draw-x (- pad (scroll-x morph))))
+      (let ((draw-x (- pad (scroll-x morph)))
+            (baseline-y (font-baseline-y (nth-value 1 (resolve-font-spec morph)))))
         (multiple-value-bind (sel-s sel-e) (selection-bounds morph)
           (when sel-s
             (let* ((x1 (+ draw-x (safe-text-advance-width morph (subseq txt 0 sel-s))))
@@ -545,7 +548,7 @@ remaining main-axis space evenly across inner gaps."
       (cairo:rectangle 1 1 (- (x ext) 2) (- (y ext) 2))
       (cairo:stroke))))
 
-;;; ------------ world ---------------------------------------------------------
+;;; ------------ world & tooltips ----------------------------------------------
 (defmethod initialize-instance :after ((morph world-morph) &key)
   (setf (id morph) 1
         (owner morph) nil
@@ -560,31 +563,78 @@ remaining main-axis space evenly across inner gaps."
           (make-instance 'hand-morph
                          :mouse-over-handler (make-instance 'mouse-over-handler)))))
 
+(defun tooltip-box-rect (world target pos)
+  "Return (VALUES bx by box-w box-h) for TARGET's tooltip anchored at POS."
+  (let* ((text (tooltip target))
+         (pad-x 6)
+         (text-w (ceiling (safe-text-advance-width target text)))
+         (box-w (+ text-w (* 2 pad-x)))
+         (box-h 22)
+         (world-ext (extent world))
+         (max-x (max 0 (- (x world-ext) box-w)))
+         (max-y (max 0 (- (y world-ext) box-h))))
+    (values (min max-x (max 0 (+ (car pos) 12)))
+            (min max-y (max 0 (+ (cdr pos) 16)))
+            box-w
+            box-h)))
+
+(defun record-tooltip-damage (world)
+  "Record the current tooltip's bounding box (including 1px stroke) on WORLD."
+  (let* ((hand (and world (active-hand world)))
+         (target (and hand (tooltip-morph hand)))
+         (pos (and hand (tooltip-position hand))))
+    (when (and target pos (tooltip target) (plusp (length (tooltip target))))
+      (multiple-value-bind (bx by bw bh) (tooltip-box-rect world target pos)
+        (record-damage-rect world (1- bx) (1- by) (+ bw 2) (+ bh 2))))))
+
 (defun render-tooltip-overlay (world)
   (let* ((hand (and world (active-hand world)))
          (target (and hand (tooltip-morph hand)))
          (pos (and hand (tooltip-position hand))))
     (when (and target pos (tooltip target) (plusp (length (tooltip target))))
-      (let* ((text (tooltip target))
-             (pad-x 6)
-             (pad-y 4)
-             (text-w (ceiling (safe-text-advance-width target text)))
-             (box-w (+ text-w (* 2 pad-x)))
-             (box-h 22)
-             (world-ext (extent world))
-             (max-x (max 0 (- (x world-ext) box-w)))
-             (max-y (max 0 (- (y world-ext) box-h)))
-             (bx (min max-x (max 0 (+ (car pos) 12))))
-             (by (min max-y (max 0 (+ (cdr pos) 16)))))
-        (cairo:save)
-        (draw-box-rect bx by box-w box-h "light yellow")
-        (gui-color:set-rgba "black")
-        (cairo:set-line-width 1.0)
-        (cairo:rectangle bx by box-w box-h)
-        (cairo:stroke)
-        (cairo:move-to (+ bx pad-x) (+ by pad-y 12))
-        (cairo:show-text text)
-        (cairo:restore)))))
+      (multiple-value-bind (bx by box-w box-h) (tooltip-box-rect world target pos)
+        (let ((pad-x 6)
+              (pad-y 4))
+          (cairo:save)
+          (draw-box-rect bx by box-w box-h "light yellow")
+          (gui-color:set-rgba "black")
+          (cairo:set-line-width 1.0)
+          (cairo:rectangle bx by box-w box-h)
+          (cairo:stroke)
+          (cairo:move-to (+ bx pad-x) (+ by pad-y 12))
+          (cairo:show-text (tooltip target))
+          (cairo:restore))))))
+
+(defun update-tooltip-anchor (world x y)
+  "Anchor tooltip at (X, Y) when entering a tooltip-bearing morph, or clear it on exit.
+Record damage for old/new tooltip rects and return T if the visible tooltip target changed."
+  (let* ((hand (and world (active-hand world)))
+         (target (active-tooltip-morph world))
+         (prev-target (and hand (tooltip-morph hand))))
+    (when hand
+      (setf (hover-position hand) (cons x y))
+      (cond
+        ((null target)
+         (when prev-target
+           (record-tooltip-damage world)
+           (setf (tooltip-morph hand) nil
+                 (tooltip-position hand) nil)))
+        ((not (eq target prev-target))
+         (when prev-target
+           (record-tooltip-damage world))
+         (setf (tooltip-morph hand) target
+               (tooltip-position hand) (cons x y))
+         (record-tooltip-damage world))))
+    (not (eq target prev-target))))
+
+(defun clear-tooltip-anchor (world)
+  "Clear any active tooltip on WORLD and record damage for its old bounding box."
+  (let ((hand (and world (active-hand world))))
+    (when (and hand (tooltip-morph hand))
+      (record-tooltip-damage world)
+      (setf (tooltip-morph hand) nil
+            (tooltip-position hand) nil)
+      t)))
 
 (defmethod render-world ((morph world-morph))
   (let ((ext (extent morph))
@@ -790,27 +840,3 @@ remaining main-axis space evenly across inner gaps."
                       (morph-ancestor-p morph m)
                       (contains-point-p m x y))
             (dismiss-menu m)))))))
-
-(defun update-tooltip-anchor (world x y)
-  "Anchor tooltip at (X, Y) when entering a tooltip-bearing morph, or clear it on exit.
-Return T if the visible tooltip target changed."
-  (let* ((hand (and world (active-hand world)))
-         (target (active-tooltip-morph world))
-         (prev-target (and hand (tooltip-morph hand))))
-    (when hand
-      (setf (hover-position hand) (cons x y))
-      (cond
-        ((null target)
-         (setf (tooltip-morph hand) nil
-               (tooltip-position hand) nil))
-        ((not (eq target prev-target))
-         (setf (tooltip-morph hand) target
-               (tooltip-position hand) (cons x y)))))
-    (not (eq target prev-target))))
-
-(defun clear-tooltip-anchor (world)
-  (let ((hand (and world (active-hand world))))
-    (when (and hand (tooltip-morph hand))
-      (setf (tooltip-morph hand) nil
-            (tooltip-position hand) nil)
-      t)))
