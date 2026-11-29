@@ -71,6 +71,10 @@
    #:selection-start
    #:is-selecting
    #:scroll-x
+   #:checkbox-morph
+   #:box-size
+   #:checked-color
+   #:border-color
 
    ;; Tree, geometry & layout operations
    #:add-morph

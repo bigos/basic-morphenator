@@ -207,6 +207,11 @@
    (action-argument)
    (mouse-over-color)))
 
+(defclass checkbox-morph (pluggable-button-morph)
+  ((box-size :initarg :box-size :initform 18 :accessor box-size)
+   (checked-color :initarg :checked-color :initform "lime green" :accessor checked-color)
+   (border-color :initarg :border-color :initform "black" :accessor border-color)))
+
 (defclass/std pluggable-scroll-pane (pluggable-morph)
   ((scroll-pane)
    (scroller)
