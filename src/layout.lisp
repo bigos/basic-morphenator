@@ -298,7 +298,7 @@ remaining main-axis space evenly across inner gaps."
                (set-location-xy sub x-pos (round cursor))
                (incf cursor (+ new-h step-gap)))))
           (record-morph-damage sub)
-          (layout-submorphs sub)))))
+          (layout-submorphs sub))))))
 
 (defmethod layout-submorphs ((morph layout-morph))
   (let* ((subs (submorphs morph))
