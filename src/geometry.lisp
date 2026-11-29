@@ -120,3 +120,8 @@ handled by the cairo translate, nothing to recompute."
   (loop for m = morph then (owner m)
         while m
         thereis (eq m ancestor)))
+
+(defun morph-child-offset (morph ox oy)
+  "Return (VALUES nx ny) by adding MORPH's local coordinates to parent offset (OX, OY)."
+  (values (+ ox (morph-loc-coord morph #'x))
+          (+ oy (morph-loc-coord morph #'y))))
