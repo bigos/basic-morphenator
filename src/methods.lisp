@@ -41,7 +41,46 @@ after BODY completes."
                              (color obj)
                              nil)))))
 
-;;; =============== add morph ==================================================
+;;; =============== add / remove morph =========================================
+(defun cleanup-detached-subtree-state (submorph world)
+  "Clear pressed, keyboard-focus, hover, and tooltip state on WORLD if any
+active target lies inside SUBMORPH's subtree."
+  (when (and world (typep world 'world-morph))
+    (let ((pressed (pressed-morph world)))
+      (when (and pressed (morph-ancestor-p pressed submorph))
+        (setf (is-pressed pressed) nil
+              (pressed-morph world) nil)))
+    (let ((focus (world-keyboard-focus world)))
+      (when (and focus (morph-ancestor-p focus submorph))
+        (setf (world-keyboard-focus world) nil)))
+    (let* ((hand (active-hand world))
+           (handler (and hand (mouse-over-handler hand))))
+      (when handler
+        (setf (mouse-over-morphs handler)
+              (remove-if (lambda (m) (morph-ancestor-p m submorph))
+                         (mouse-over-morphs handler))))
+      (when (and hand (tooltip-morph hand)
+                 (morph-ancestor-p (tooltip-morph hand) submorph))
+        (clear-tooltip-anchor world)))))
+
+(defmethod remove-morph ((morph morph) (submorph morph) &key (relayout-p t))
+  "Detach SUBMORPH from MORPH, clean up transient world state, and optionally
+re-layout and record damage on MORPH."
+  (when (and (eq (owner submorph) morph)
+             (member submorph (submorphs morph) :test #'eq))
+    (let ((w (morph-world morph)))
+      (record-morph-damage submorph)
+      (cleanup-detached-subtree-state submorph w)
+      (setf (submorphs morph) (remove submorph (submorphs morph) :test #'eq)
+            (owner submorph) nil)
+      (when relayout-p
+        (if *deferred-layout-morphs*
+            (note-deferred-layout morph)
+            (progn
+              (layout-submorphs morph)
+              (record-morph-damage morph))))))
+  submorph)
+
 (defmethod add-morph ((morph morph) (submorph morph))
   ;; 1. Cycle: submorph is morph, or an ancestor of morph.
   (when (morph-ancestor-p morph submorph)
@@ -51,34 +90,28 @@ after BODY completes."
   (when (member submorph (submorphs morph) :test #'eq)
     (error "~S is already a submorph of ~S." submorph morph))
 
-  ;; 3. Detach from old owner (remember it for re-layout).
+  ;; 3. Detach from old owner (handles re-layout and damage on old owner).
   (let ((old-owner (owner submorph)))
     (when old-owner
-      (remove-morph old-owner submorph :relayout-p t))
+      (remove-morph old-owner submorph :relayout-p t)))
 
-    ;; 4. Attach to new parent without O(n^2) append copies.
-    (setf (owner submorph) morph)
-    (setf (submorphs morph)
-          (if (submorphs morph)
-              (nconc (submorphs morph) (list submorph))
-              (list submorph)))
-    (refresh-location submorph)
-    ;; Assign per-world ids if the tree is now rooted at a world.
-    (let ((w (morph-world morph)))
-      (when w (ensure-subtree-has-ids submorph w)))
+  ;; 4. Attach to new parent without O(n^2) append copies.
+  (setf (owner submorph) morph)
+  (setf (submorphs morph)
+        (if (submorphs morph)
+            (nconc (submorphs morph) (list submorph))
+            (list submorph)))
+  (refresh-location submorph)
+  ;; Assign per-world ids if the tree is now rooted at a world.
+  (let ((w (morph-world morph)))
+    (when w (ensure-subtree-has-ids submorph w)))
 
-    ;; 5. Layout immediately unless inside with-deferred-layout.
-    (if *deferred-layout-morphs*
-        (progn
-          (note-deferred-layout morph)
-          (when old-owner
-            (note-deferred-layout old-owner)))
-        (progn
-          (layout-submorphs morph)
-          (record-morph-damage morph)
-          (when old-owner
-            (layout-submorphs old-owner)
-            (record-morph-damage old-owner)))))
+  ;; 5. Layout immediately unless inside with-deferred-layout.
+  (if *deferred-layout-morphs*
+      (note-deferred-layout morph)
+      (progn
+        (layout-submorphs morph)
+        (record-morph-damage morph)))
 
   submorph)
 
@@ -302,17 +335,6 @@ remaining main-axis space evenly across inner gaps."
   (when (and world (eq event :released))
     (release-world-pressed-morph world)))
 
-(defmethod handle-event-mouse-button :before ((morph morph) (event symbol) button x y)
-  (declare (ignore button))
-  (when (eq event :pressed)
-    (let ((w (morph-target-world morph)))
-      (when w
-        (dolist (m (copy-list (active-menus w)))
-          (unless (or (stays-up m)
-                      (morph-ancestor-p morph m)
-                      (contains-point-p m x y))
-            (dismiss-menu m)))))))
-
 (defmethod handle-event-mouse-button ((morph morph) (event symbol) button x y)
   (declare (ignore button))
   (let ((w (morph-target-world morph)))
@@ -323,6 +345,14 @@ remaining main-axis space evenly across inner gaps."
     (when (and w (eq event :released) (pressed-morph w))
       (mark-needs-redraw w))
     (handle-unhandled-mouse-button morph event x y w)))
+
+(defgeneric trigger-button-action (morph)
+  (:documentation "Invoke MORPH's click action(s) after a valid press-and-release.")
+  (:method ((morph pluggable-button-morph))
+    (when (action-selector morph)
+      (funcall (action-selector morph)))
+    (when (secondary-action-selector morph)
+      (funcall (secondary-action-selector morph)))))
 
 (defmethod handle-event-mouse-button ((morph pluggable-button-morph) (event symbol) button x y)
   (declare (ignore button))
@@ -340,10 +370,7 @@ remaining main-axis space evenly across inner gaps."
          (release-world-pressed-morph w)
          (record-morph-damage morph)
          (when (and was-pressed inside-p)
-           (when (action-selector morph)
-             (funcall (action-selector morph)))
-           (when (secondary-action-selector morph)
-             (funcall (secondary-action-selector morph)))))))))
+           (trigger-button-action morph)))))))
 
 (defmethod handle-event-mouse-button ((morph text-model-morph) (event symbol) button x y)
   (declare (ignore button y))
@@ -362,28 +389,6 @@ remaining main-axis space evenly across inner gaps."
       (:released
        (finish-text-selection morph)
        (record-morph-damage morph)))))
-
-(defmethod handle-event-mouse-button ((morph menu-item-morph) (event symbol) button x y)
-  (declare (ignore button))
-  (let ((w (morph-target-world morph))
-        (parent-menu (menu morph)))
-    (case event
-      (:pressed
-       (setf (is-pressed morph) t)
-       (when w
-         (setf (pressed-morph w) morph
-               (world-keyboard-focus w) nil))
-       (record-morph-damage morph))
-      (:released
-       (let ((was-pressed (and w (eq (pressed-morph w) morph)))
-             (inside-p    (contains-point-p morph x y)))
-         (release-world-pressed-morph w)
-         (record-morph-damage morph)
-         (when (and was-pressed inside-p)
-           (when (and parent-menu (not (stays-up parent-menu)))
-             (dismiss-menu parent-menu))
-           (when (action-selector morph)
-             (funcall (action-selector morph)))))))))
 
 (defun current-keyboard-focus ()
   (let ((w (current-world)))
@@ -581,7 +586,6 @@ remaining main-axis space evenly across inner gaps."
         (cairo:show-text text)
         (cairo:restore)))))
 
-
 (defmethod render-world ((morph world-morph))
   (let ((ext (extent morph)))
     (when ext
@@ -758,6 +762,24 @@ remaining main-axis space evenly across inner gaps."
           (add-morph world menu))))
   menu)
 
+(defmethod trigger-button-action ((morph menu-item-morph))
+  (let ((parent-menu (menu morph)))
+    (when (and parent-menu (not (stays-up parent-menu)))
+      (dismiss-menu parent-menu)))
+  (call-next-method))
+
+(defmethod handle-event-mouse-button :before ((morph morph) (event symbol) button x y)
+  (declare (ignore button))
+  (when (eq event :pressed)
+    (let ((w (morph-target-world morph)))
+      (when w
+        (clear-tooltip-anchor w)
+        (dolist (m (copy-list (active-menus w)))
+          (unless (or (stays-up m)
+                      (morph-ancestor-p morph m)
+                      (contains-point-p m x y))
+            (dismiss-menu m)))))))
+
 (defun update-tooltip-anchor (world x y)
   "Anchor tooltip at (X, Y) when entering a tooltip-bearing morph, or clear it on exit.
 Return T if the visible tooltip target changed."
@@ -781,42 +803,3 @@ Return T if the visible tooltip target changed."
       (setf (tooltip-morph hand) nil
             (tooltip-position hand) nil)
       t)))
-
-(defun cleanup-detached-subtree-state (submorph world)
-  "Clear pressed, keyboard-focus, hover, and tooltip state on WORLD if any
-active target lies inside SUBMORPH's subtree."
-  (when (and world (typep world 'world-morph))
-    (let ((pressed (pressed-morph world)))
-      (when (and pressed (morph-ancestor-p pressed submorph))
-        (setf (is-pressed pressed) nil
-              (pressed-morph world) nil)))
-    (let ((focus (world-keyboard-focus world)))
-      (when (and focus (morph-ancestor-p focus submorph))
-        (setf (world-keyboard-focus world) nil)))
-    (let* ((hand (active-hand world))
-           (handler (and hand (mouse-over-handler hand))))
-      (when handler
-        (setf (mouse-over-morphs handler)
-              (remove-if (lambda (m) (morph-ancestor-p m submorph))
-                         (mouse-over-morphs handler))))
-      (when (and hand (tooltip-morph hand)
-                 (morph-ancestor-p (tooltip-morph hand) submorph))
-        (clear-tooltip-anchor world)))))
-
-(defmethod remove-morph ((morph morph) (submorph morph) &key (relayout-p t))
-  "Detach SUBMORPH from MORPH, clean up transient world state, and optionally
-re-layout and record damage on MORPH."
-  (when (and (eq (owner submorph) morph)
-             (member submorph (submorphs morph) :test #'eq))
-    (let ((w (morph-world morph)))
-      (record-morph-damage submorph)
-      (cleanup-detached-subtree-state submorph w)
-      (setf (submorphs morph) (remove submorph (submorphs morph) :test #'eq)
-            (owner submorph) nil)
-      (when relayout-p
-        (if *deferred-layout-morphs*
-            (note-deferred-layout morph)
-            (progn
-              (layout-submorphs morph)
-              (record-morph-damage morph))))))
-  submorph)
