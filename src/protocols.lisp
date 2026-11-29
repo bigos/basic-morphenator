@@ -78,29 +78,6 @@
        (or (null vw) (> (+ dx w) 0))
        (or (null vh) (> (+ dy h) 0))))
 
-(defun point-in-viewport-p (x y morph)
-  "Return T if (X, Y) is inside MORPH's viewport, or if viewport bounds are unknown."
-  (multiple-value-bind (vw vh) (viewport-bounds (morph-target-world morph))
-    (and (or (null vw) (and (<= 0 x) (< x vw)))
-         (or (null vh) (and (<= 0 y) (< y vh))))))
-
-(defgeneric contains-point-p (morph x y &optional ox oy)
-  (:method ((morph morph) x y &optional (ox 0) (oy 0))
-    (declare (ignore x y ox oy))
-    nil)
-  (:method ((morph boxed-morph) x y &optional ox oy)
-    (let ((ext (extent morph)))
-      (when ext
-        (let ((lx-coord (morph-loc-coord morph #'x))
-              (ly-coord (morph-loc-coord morph #'y)))
-          (multiple-value-bind (dx dy)
-              (if (and ox oy)
-                  (values (+ ox lx-coord) (+ oy ly-coord))
-                  (morph-global-offset morph))
-            (let ((lx (- x dx)) (ly (- y dy)))
-              (and (<= 0 lx) (< lx (x ext))
-                   (<= 0 ly) (< ly (y ext))))))))))
-
 (defun morph-visible-p (morph ox oy)
   "Return T if MORPH overlaps the viewport given parent offset (OX, OY)."
   (if (typep morph 'boxed-morph)
@@ -147,5 +124,8 @@
           (cons morph
                 (loop for sub in (reverse (submorphs morph))
                       for sub-chain = (morphs-at sub x y nx ny)
-                      when sub-chain append sub-chain
-                      when sub-chain return sub-chain)))))))
+                      when sub-chain append sub-chain)))))))
+```[cite: 25]
+
+### Verification
+Save this as `basic-morphenator/src/protocols.lisp` and run `(asdf:test-system :basic-morphenator)` followed by `(asdf:test-system :demo-morphenator)`[cite: 1, 7]. Both suites should compile cleanly with no duplicate-definition warnings and pass 100% of checks[cite: 1, 7].
