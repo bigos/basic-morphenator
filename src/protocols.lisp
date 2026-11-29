@@ -125,7 +125,3 @@
                 (loop for sub in (reverse (submorphs morph))
                       for sub-chain = (morphs-at sub x y nx ny)
                       when sub-chain append sub-chain)))))))
-```[cite: 25]
-
-### Verification
-Save this as `basic-morphenator/src/protocols.lisp` and run `(asdf:test-system :basic-morphenator)` followed by `(asdf:test-system :demo-morphenator)`[cite: 1, 7]. Both suites should compile cleanly with no duplicate-definition warnings and pass 100% of checks[cite: 1, 7].
