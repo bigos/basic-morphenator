@@ -6,5 +6,4 @@
   (:export #:run!
            #:basic-morphenator-suite)
   (:import-from #:basic-morphenator
-                ;; #:process-event
                 ))
