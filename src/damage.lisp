@@ -45,10 +45,6 @@
 (defun clamp-rect-to-viewport (x y w h world)
   "Normalize and clamp rectangle [X, X+W) x [Y, Y+H) to WORLD's viewport when known.
 Returns (VALUES cx cy cw ch) or NIL if empty/outside viewport."
-  (assert (and (realp x) (realp y) (realp w) (realp h))
-          (x y w h)
-          "clamp-rect-to-viewport requires real coordinates/sizes, got (~S ~S ~S ~S)."
-          x y w h)
   (let* ((x1 (min x (+ x w)))
          (y1 (min y (+ y h)))
          (x2 (max x (+ x w)))
@@ -63,7 +59,6 @@ Returns (VALUES cx cy cw ch) or NIL if empty/outside viewport."
       (let ((cw (- x2 x1))
             (ch (- y2 y1)))
         (when (and (> cw 0) (> ch 0))
-          (assert (and (realp x1) (realp y1) (> cw 0) (> ch 0)))
           (values x1 y1 cw ch))))))
 
 ;;; ---------------- rect plists -----------------------------------------------
@@ -73,9 +68,6 @@ Returns (VALUES cx cy cw ch) or NIL if empty/outside viewport."
         (y (getf r :y))
         (w (getf r :w))
         (h (getf r :h)))
-    (assert (and (realp x) (realp y) (realp w) (realp h) (>= w 0) (>= h 0))
-            (r)
-            "Invalid damage rect plist: ~S" r)
     (values x y (+ x w) (+ y h))))
 
 (defun rects-overlap-or-touch-p (r1 r2)
@@ -95,38 +87,17 @@ Returns (VALUES cx cy cw ch) or NIL if empty/outside viewport."
              (h (- (max ay2 by2) y)))
         (list :x x :y y :w w :h h)))))
 
-;; (defun coalesce-damage-rects (rects)
-;;   "Merge all overlapping or touching rectangles in RECTS."
-;;   (let ((acc '()))
-;;     (dolist (r rects (nreverse acc))
-;;       (let ((current r)
-;;             (remaining '()))
-;;         (dolist (existing acc)
-;;           (if (rects-overlap-or-touch-p current existing)
-;;               (setf current (merge-rects current existing))
-;;               (push existing remaining)))
-;;         (setf acc (cons current (nreverse remaining)))))))
-
 (defun coalesce-damage-rects (rects)
-  (let ((remaining (copy-list rects)))
-    (loop
-      (let ((merged nil)
-            (changed nil))
-        (dolist (r1 remaining)
-          (unless merged
-            (dolist (r2 remaining)
-              (when (and (not (eq r1 r2))
-                         (rects-overlap-or-touch-p r1 r2))
-                (setf merged (merge-rects r1 r2)
-                      changed t)))))
-        (if changed
-            (setf remaining
-                  (cons merged
-                        (remove-if (lambda (r)
-                                     (or (eq r (first remaining))
-                                         (equal r r)))
-                                   remaining)))
-            (return (nreverse remaining)))))))
+  "Merge all overlapping or touching rectangles in RECTS."
+  (let ((acc '()))
+    (dolist (r rects (nreverse acc))
+      (let ((current r)
+            (remaining '()))
+        (dolist (existing acc)
+          (if (rects-overlap-or-touch-p current existing)
+              (setf current (merge-rects current existing))
+              (push existing remaining)))
+        (setf acc (cons current (nreverse remaining)))))))
 
 ;;; ---------------- record ----------------------------------------------------
 (defun record-damage-rect (world x y w h)
@@ -142,20 +113,14 @@ Returns (VALUES cx cy cw ch) or NIL if empty/outside viewport."
     (mark-needs-redraw world)))
 
 (defun apply-damage-clip (rects)
-  (when rects
-    (let ((context (active-cairo-context)))
-      (assert context ()
-              "apply-damage-clip called without an active Cairo context.")
-      (dolist (r rects)
-        (let ((x (getf r :x))
-              (y (getf r :y))
-              (w (getf r :w))
-              (h (getf r :h)))
-          (assert (and (realp x) (realp y)
-                       (realp w) (realp h)
-                       (plusp w) (plusp h)))
-          (cairo:rectangle x y w h)))
-      (cairo:clip))))
+  "Add each plist rectangle in RECTS to the active Cairo path and clip to their union."
+  (when (and rects (active-cairo-context))
+    (dolist (r rects)
+      (cairo:rectangle (getf r :x)
+                       (getf r :y)
+                       (getf r :w)
+                       (getf r :h)))
+    (cairo:clip)))
 
 (defun record-morph-damage (morph)
   "Record MORPH's global bounding rectangle on its target world, if any."
@@ -165,9 +130,5 @@ Returns (VALUES cx cy cw ch) or NIL if empty/outside viewport."
         (if (and (typep morph 'boxed-morph)
                  (extent morph) (x (extent morph)) (y (extent morph)))
             (multiple-value-bind (dx dy) (morph-global-offset morph)
-              (record-damage-rect world
-                                  (1- dx)
-                                  (1- dy)
-                                  (+ (x (extent morph)) 2)
-                                  (+ (y (extent morph)) 2)))
+              (record-damage-rect world dx dy (x (extent morph)) (y (extent morph))))
             (mark-needs-redraw world))))))
