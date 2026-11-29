@@ -142,17 +142,20 @@ Returns (VALUES cx cy cw ch) or NIL if empty/outside viewport."
     (mark-needs-redraw world)))
 
 (defun apply-damage-clip (rects)
-  "Add each plist rectangle in RECTS to the active Cairo path and clip to their union."
   (when rects
-    (assert (active-cairo-context)
-            ()
-            "apply-damage-clip called without an active Cairo context.")
-    (dolist (r rects)
-      (cairo:rectangle (getf r :x)
-                       (getf r :y)
-                       (getf r :w)
-                       (getf r :h)))
-    (cairo:clip)))
+    (let ((context (active-cairo-context)))
+      (assert context ()
+              "apply-damage-clip called without an active Cairo context.")
+      (dolist (r rects)
+        (let ((x (getf r :x))
+              (y (getf r :y))
+              (w (getf r :w))
+              (h (getf r :h)))
+          (assert (and (realp x) (realp y)
+                       (realp w) (realp h)
+                       (plusp w) (plusp h)))
+          (cairo:rectangle x y w h)))
+      (cairo:clip))))
 
 (defun record-morph-damage (morph)
   "Record MORPH's global bounding rectangle on its target world, if any."
