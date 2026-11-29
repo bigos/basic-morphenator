@@ -73,6 +73,9 @@ Returns (VALUES cx cy cw ch) or NIL if empty/outside viewport."
         (y (getf r :y))
         (w (getf r :w))
         (h (getf r :h)))
+    (assert (and (realp x) (realp y) (realp w) (realp h) (>= w 0) (>= h 0))
+            (r)
+            "Invalid damage rect plist: ~S" r)
     (values x y (+ x w) (+ y h))))
 
 (defun rects-overlap-or-touch-p (r1 r2)
@@ -119,7 +122,10 @@ Returns (VALUES cx cy cw ch) or NIL if empty/outside viewport."
 
 (defun apply-damage-clip (rects)
   "Add each plist rectangle in RECTS to the active Cairo path and clip to their union."
-  (when (and rects (active-cairo-context))
+  (when rects
+    (assert (active-cairo-context)
+            ()
+            "apply-damage-clip called without an active Cairo context.")
     (dolist (r rects)
       (cairo:rectangle (getf r :x)
                        (getf r :y)

@@ -130,18 +130,21 @@
 
 (defun tooltip-box-rect (world target pos)
   "Return (VALUES bx by box-w box-h) for TARGET's tooltip anchored at POS."
-  (let* ((text (tooltip target))
-         (pad-x 6)
-         (text-w (ceiling (safe-text-advance-width target text)))
-         (box-w (+ text-w (* 2 pad-x)))
-         (box-h 22)
-         (world-ext (extent world))
-         (max-x (max 0 (- (x world-ext) box-w)))
-         (max-y (max 0 (- (y world-ext) box-h))))
-    (values (min max-x (max 0 (+ (car pos) 12)))
-            (min max-y (max 0 (+ (cdr pos) 16)))
-            box-w
-            box-h)))
+  (let ((world-ext (extent world)))
+    (assert (and world-ext (realp (x world-ext)) (realp (y world-ext)))
+            (world)
+            "tooltip-box-rect requires WORLD with numeric extent, got ~S." world)
+    (let* ((text (tooltip target))
+           (pad-x 6)
+           (text-w (ceiling (safe-text-advance-width target text)))
+           (box-w (+ text-w (* 2 pad-x)))
+           (box-h 22)
+           (max-x (max 0 (- (x world-ext) box-w)))
+           (max-y (max 0 (- (y world-ext) box-h))))
+      (values (min max-x (max 0 (+ (car pos) 12)))
+              (min max-y (max 0 (+ (cdr pos) 16)))
+              box-w
+              box-h))))
 
 (defun record-tooltip-damage (world)
   "Record the current tooltip's bounding box (including 1px stroke) on WORLD."
@@ -211,7 +214,7 @@ Record damage for old/new tooltip rects and return T if the visible tooltip targ
             (unwind-protect
                  (progn
                    ;; commenting out this line hides the rendering problem
-                   ;; (apply-damage-clip rects)
+                   (apply-damage-clip rects)
                    (draw-box-rect 0 0 (x ext) (y ext) "grey")
                    (dolist (m (submorphs morph))
                      (render-morph m 0 0)))
