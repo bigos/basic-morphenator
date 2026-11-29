@@ -84,20 +84,3 @@
           (walk world 0))
         (format *trace-output* "~&No world-morph: ~S~%" world))
     (finish-output *trace-output*)))
-
-(defun record-damage-rect (world x y w h)
-  "Record a dirty rectangle (X, Y, W, H) on WORLD and mark WORLD needing redraw."
-  (when (and world (typep world 'world-morph))
-    (multiple-value-bind (cx cy cw ch) (clamp-rect-to-viewport x y w h world)
-      (when *debug-hover-dump*
-        (format *trace-output*
-                "~&[record-damage-rect] in=(~S ~S ~S ~S) clamped=(~S ~S ~S ~S) dmg-before=~S~%"
-                x y w h cx cy cw ch (damage-recorder world))
-        (finish-output *trace-output*))
-      (when cx
-        (let ((rect (list :x cx :y cy :w cw :h ch))
-              (existing (damage-recorder world)))
-          (unless (member rect existing :test #'equal)
-            (setf (damage-recorder world)
-                  (coalesce-damage-rects (append existing (list rect))))))))
-    (mark-needs-redraw world)))
