@@ -304,6 +304,17 @@ remaining main-axis space evenly across inner gaps."
   (when (and world (eq event :released))
     (release-world-pressed-morph world)))
 
+(defmethod handle-event-mouse-button :before ((morph morph) (event symbol) button x y)
+  (declare (ignore button))
+  (when (eq event :pressed)
+    (let ((w (morph-target-world morph)))
+      (when w
+        (dolist (m (copy-list (active-menus w)))
+          (unless (or (stays-up m)
+                      (morph-ancestor-p morph m)
+                      (contains-point-p m x y))
+            (dismiss-menu m)))))))
+
 (defmethod handle-event-mouse-button ((morph morph) (event symbol) button x y)
   (declare (ignore button))
   (let ((w (morph-target-world morph)))
@@ -354,6 +365,28 @@ remaining main-axis space evenly across inner gaps."
        (finish-text-selection morph)
        (record-morph-damage morph)))))
 
+(defmethod handle-event-mouse-button ((morph menu-item-morph) (event symbol) button x y)
+  (declare (ignore button))
+  (let ((w (morph-target-world morph))
+        (parent-menu (menu morph)))
+    (case event
+      (:pressed
+       (setf (is-pressed morph) t)
+       (when w
+         (setf (pressed-morph w) morph
+               (world-keyboard-focus w) nil))
+       (record-morph-damage morph))
+      (:released
+       (let ((was-pressed (and w (eq (pressed-morph w) morph)))
+             (inside-p    (contains-point-p morph x y)))
+         (release-world-pressed-morph w)
+         (record-morph-damage morph)
+         (when (and was-pressed inside-p)
+           (when (and parent-menu (not (stays-up parent-menu)))
+             (dismiss-menu parent-menu))
+           (when (action-selector morph)
+             (funcall (action-selector morph)))))))))
+
 (defun current-keyboard-focus ()
   (let ((w (current-world)))
     (and w (world-keyboard-focus w))))
@@ -396,19 +429,18 @@ remaining main-axis space evenly across inner gaps."
   (draw-morph-box morph))
 
 (defmethod render-morph ((morph placed-morph) &optional (ox 0) (oy 0))
-  (let* ((lx (morph-loc-coord morph #'x))
-         (ly (morph-loc-coord morph #'y))
-         (nx (+ ox lx))
-         (ny (+ oy ly)))
-    (when (morph-visible-p morph ox oy)
-      (cairo:save)
-      (cairo:translate lx ly)
-      (unwind-protect
-           (progn
-             (render morph)
-             (dolist (sub (submorphs morph))
-               (render-morph sub nx ny)))
-        (cairo:restore)))))
+  (when (morph-visible-p morph ox oy)
+    (multiple-value-bind (nx ny) (morph-child-offset morph ox oy)
+      (let ((lx (- nx ox))
+            (ly (- ny oy)))
+        (cairo:save)
+        (cairo:translate lx ly)
+        (unwind-protect
+             (progn
+               (render morph)
+               (dolist (sub (submorphs morph))
+                 (render-morph sub nx ny)))
+          (cairo:restore))))))
 
 (defmethod render ((morph label-morph))
   (let ((txt (render-text-for-color morph)))
@@ -731,39 +763,6 @@ remaining main-axis space evenly across inner gaps."
           (record-morph-damage menu)
           (add-morph world menu))))
   menu)
-
-(defmethod handle-event-mouse-button ((morph menu-item-morph) (event symbol) button x y)
-  (declare (ignore button))
-  (let ((w (morph-target-world morph))
-        (parent-menu (menu morph)))
-    (case event
-      (:pressed
-       (setf (is-pressed morph) t)
-       (when w
-         (setf (pressed-morph w) morph
-               (world-keyboard-focus w) nil))
-       (record-morph-damage morph))
-      (:released
-       (let ((was-pressed (and w (eq (pressed-morph w) morph)))
-             (inside-p    (contains-point-p morph x y)))
-         (release-world-pressed-morph w)
-         (record-morph-damage morph)
-         (when (and was-pressed inside-p)
-           (when (and parent-menu (not (stays-up parent-menu)))
-             (dismiss-menu parent-menu))
-           (when (action-selector morph)
-             (funcall (action-selector morph)))))))))
-
-(defmethod handle-event-mouse-button :before ((morph morph) (event symbol) button x y)
-  (declare (ignore button))
-  (when (eq event :pressed)
-    (let ((w (morph-target-world morph)))
-      (when w
-        (dolist (m (copy-list (active-menus w)))
-          (unless (or (stays-up m)
-                      (morph-ancestor-p morph m)
-                      (contains-point-p m x y))
-            (dismiss-menu m)))))))
 
 (defun update-tooltip-anchor (world x y)
   "Anchor tooltip at (X, Y) when entering a tooltip-bearing morph, or clear it on exit.
