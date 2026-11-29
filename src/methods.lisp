@@ -587,12 +587,25 @@ remaining main-axis space evenly across inner gaps."
         (cairo:restore)))))
 
 (defmethod render-world ((morph world-morph))
-  (let ((ext (extent morph)))
+  (let ((ext (extent morph))
+        (rects (damage-recorder morph)))
     (when ext
-      (draw-box-rect 0 0 (x ext) (y ext) "grey")
-      (dolist (m (submorphs morph))
-        (render-morph m 0 0))
-      (render-tooltip-overlay morph)))
+      (if (and rects (active-cairo-context))
+          (progn
+            (cairo:save)
+            (unwind-protect
+                 (progn
+                   (apply-damage-clip rects)
+                   (draw-box-rect 0 0 (x ext) (y ext) "grey")
+                   (dolist (m (submorphs morph))
+                     (render-morph m 0 0)))
+              (cairo:restore))
+            (render-tooltip-overlay morph))
+          (progn
+            (draw-box-rect 0 0 (x ext) (y ext) "grey")
+            (dolist (m (submorphs morph))
+              (render-morph m 0 0))
+            (render-tooltip-overlay morph)))))
   (clear-needs-redraw morph))
 
 (defmethod resize ((morph world-morph) w h)

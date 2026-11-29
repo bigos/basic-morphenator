@@ -109,8 +109,18 @@ Returns (VALUES cx cy cw ch) or NIL if empty/outside viewport."
               (existing (damage-recorder world)))
           (unless (member rect existing :test #'equal)
             (setf (damage-recorder world)
-                  (coalesce-damage-rects (nconc existing (list rect))))))))
+                  (coalesce-damage-rects (append existing (list rect))))))))
     (mark-needs-redraw world)))
+
+(defun apply-damage-clip (rects)
+  "Add each plist rectangle in RECTS to the active Cairo path and clip to their union."
+  (when (and rects (active-cairo-context))
+    (dolist (r rects)
+      (cairo:rectangle (getf r :x)
+                       (getf r :y)
+                       (getf r :w)
+                       (getf r :h)))
+    (cairo:clip)))
 
 (defun record-morph-damage (morph)
   "Record MORPH's global bounding rectangle on its target world, if any."
