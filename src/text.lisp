@@ -49,8 +49,7 @@
 
 (defun text-metrics-cache-key (morph str)
   (declare (ignore morph))
-  (let ((cairo-active-p (and (boundp 'cairo:*context*) cairo:*context* t)))
-    (cons str cairo-active-p)))
+  (cons str (and (active-cairo-context) t)))
 
 (defun invalidate-text-metrics (morph)
   "Clear cached prefix advance widths for MORPH."
@@ -73,16 +72,16 @@
                 (list :key key :widths widths))
           widths))))
 
-(defun safe-text-advance-width (morph str)
+(defun safe-text-advance-width (morph-or-plist str)
   "Measure STR width via cl-cairo2 when actively drawing, otherwise estimate from font size."
   (let* ((s (or str ""))
-         (size (nth-value 1 (resolve-font-spec morph)))
+         (size (nth-value 1 (resolve-font-spec morph-or-plist)))
          (fallback (* (length s) size 0.5d0)))
     (if (zerop (length s))
         0.0d0
         (let ((measured
-                (when (and (boundp 'cairo:*context*) cairo:*context*)
-                  (render-prepare-to-show-text morph)
+                (when (active-cairo-context)
+                  (render-prepare-to-show-text morph-or-plist)
                   (nth-value 4 (cairo:text-extents s)))))
           (if (and (numberp measured) (plusp measured))
               measured
@@ -203,9 +202,28 @@ set CURSOR-POS to NEW-CURSOR-POS, optionally clear selection, and invalidate met
 
 (defun clear-text-morph (morph)
   "Replace all text in MORPH with the empty string, reset cursor and selection,
-and return MORPH."
+  and return MORPH."
   (when (typep morph 'text-model-morph)
     (setf (widget-text morph) "")
     (clear-selection morph)
     (setf (cursor-pos morph) 0))
   morph)
+
+(defun active-cairo-context ()
+  "Return the active Cairo context when drawing, or NIL."
+  (and (boundp 'cairo:*context*) cairo:*context*))
+
+(defun resolve-font-spec (morph-or-plist)
+  "Return (VALUES family size slant weight color) for MORPH-OR-PLIST."
+  (let* ((plist (if (and morph-or-plist (listp morph-or-plist))
+                    morph-or-plist
+                    (morph-font-plist morph-or-plist)))
+         (emphasis (if (and morph-or-plist (not (listp morph-or-plist)))
+                       (morph-emphasis morph-or-plist)
+                       :normal))
+         (family (or (getf plist :family) *default-font-family*))
+         (size (or (getf plist :size) *default-font-size*))
+         (color (or (getf plist :color) *default-text-color*)))
+    (multiple-value-bind (slant weight)
+        (emphasis-to-cairo-style emphasis)
+      (values family size slant weight color))))

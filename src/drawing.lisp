@@ -22,7 +22,7 @@
     (let* ((resolved-color (or color default-color))
            (str (or text ""))
            (ext (and (typep morph 'boxed-morph) (extent morph)))
-           (text-w (if (and (boundp 'cairo:*context*) cairo:*context*)
+           (text-w (if (active-cairo-context)
                        (nth-value 4 (cairo:text-extents str))
                        0))
            (offset-x (if (and ext (plusp (x ext)))

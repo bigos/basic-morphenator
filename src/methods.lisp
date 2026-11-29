@@ -528,7 +528,7 @@ remaining main-axis space evenly across inner gaps."
               (cairo:rectangle x1 3 (- x2 x1) (- h 6))
               (cairo:fill-path))))
         (gui-color:set-rgba "red")
-        (cairo:move-to draw-x 15)
+        (cairo:move-to draw-x baseline-y)
         (cairo:show-text txt)
         (when (morph-has-focus-p morph)
           (let ((caret-x (+ draw-x cursor-x)))
@@ -666,10 +666,8 @@ remaining main-axis space evenly across inner gaps."
     (cairo:show-text (or (label morph) ""))))
 
 (defun menu-text-width (text &optional (size 15))
-  (let ((probe (make-instance 'label-morph
-                              :font (list :family "Ubuntu Mono" :size size)
-                              :contents (or text ""))))
-    (ceiling (safe-text-advance-width probe (or text "")))))
+  (ceiling (safe-text-advance-width (list :family "Ubuntu Mono" :size size)
+                                    (or text ""))))
 
 (defun resize-menu-to-fit (menu)
   "Compute minimal width and height to fit all items and padding."
