@@ -124,4 +124,5 @@
           (cons morph
                 (loop for sub in (reverse (submorphs morph))
                       for sub-chain = (morphs-at sub x y nx ny)
-                      when sub-chain append sub-chain)))))))
+                      when sub-chain append sub-chain
+                        when sub-chain return sub-chain)))))))
