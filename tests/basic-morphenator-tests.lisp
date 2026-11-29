@@ -363,3 +363,26 @@
            (is (null (bm:active-menus world)))
            (is (null (bm:owner menu))))
       (setf bm:*basic-morphenator-model* nil))))
+
+(test remove-morph-detaches-relayouts-and-clears-focus
+  "Verify remove-morph detaches child, re-flows siblings, and clears keyboard focus."
+  (let* ((world (make-instance 'bm:world-morph))
+         (row (make-instance 'bm:layout-morph
+                             :direction :horizontal
+                             :separation 0
+                             :extent (make-instance 'bm:extent :x 300 :y 30)))
+         (tm (make-instance 'bm:text-model-morph
+                            :extent (make-instance 'bm:extent :x 100 :y 30)))
+         (b (make-instance 'bm:boxed-morph
+                           :extent (make-instance 'bm:extent :x 100 :y 30))))
+    (bm:add-morph world row)
+    (bm:add-morph row tm)
+    (bm:add-morph row b)
+    (setf (bm:world-keyboard-focus world) tm)
+    (is (eq tm (bm:world-keyboard-focus world)))
+    (is (= 100 (bm:x (bm:location b))))
+
+    (bm:remove-morph row tm)
+    (is (null (bm:owner tm)))
+    (is (null (bm:world-keyboard-focus world)))
+    (is (= 0 (bm:x (bm:location b))))))

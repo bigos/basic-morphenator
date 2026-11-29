@@ -77,6 +77,7 @@
 
    ;; Tree, geometry & layout operations
    #:add-morph
+   #:remove-morph
    #:layout-submorphs
    #:with-deferred-layout
    #:set-location-xy

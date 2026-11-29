@@ -54,9 +54,7 @@ after BODY completes."
   ;; 3. Detach from old owner (remember it for re-layout).
   (let ((old-owner (owner submorph)))
     (when old-owner
-      (setf (submorphs old-owner)
-            (remove submorph (submorphs old-owner) :test #'eq))
-      (setf (owner submorph) nil))
+      (remove-morph old-owner submorph :relayout-p t))
 
     ;; 4. Attach to new parent without O(n^2) append copies.
     (setf (owner submorph) morph)
@@ -733,11 +731,7 @@ remaining main-axis space evenly across inner gaps."
 (defun dismiss-menu (menu)
   "Remove MENU from its owner world and record damage."
   (when (and menu (owner menu))
-    (let ((own (owner menu)))
-      (record-morph-damage menu)
-      (setf (submorphs own) (remove menu (submorphs own) :test #'eq)
-            (owner menu) nil)
-      (mark-needs-redraw own)))
+    (remove-morph (owner menu) menu :relayout-p nil))
   menu)
 
 (defun active-menus (&optional (world (current-world)))
@@ -787,3 +781,42 @@ Return T if the visible tooltip target changed."
       (setf (tooltip-morph hand) nil
             (tooltip-position hand) nil)
       t)))
+
+(defun cleanup-detached-subtree-state (submorph world)
+  "Clear pressed, keyboard-focus, hover, and tooltip state on WORLD if any
+active target lies inside SUBMORPH's subtree."
+  (when (and world (typep world 'world-morph))
+    (let ((pressed (pressed-morph world)))
+      (when (and pressed (morph-ancestor-p pressed submorph))
+        (setf (is-pressed pressed) nil
+              (pressed-morph world) nil)))
+    (let ((focus (world-keyboard-focus world)))
+      (when (and focus (morph-ancestor-p focus submorph))
+        (setf (world-keyboard-focus world) nil)))
+    (let* ((hand (active-hand world))
+           (handler (and hand (mouse-over-handler hand))))
+      (when handler
+        (setf (mouse-over-morphs handler)
+              (remove-if (lambda (m) (morph-ancestor-p m submorph))
+                         (mouse-over-morphs handler))))
+      (when (and hand (tooltip-morph hand)
+                 (morph-ancestor-p (tooltip-morph hand) submorph))
+        (clear-tooltip-anchor world)))))
+
+(defmethod remove-morph ((morph morph) (submorph morph) &key (relayout-p t))
+  "Detach SUBMORPH from MORPH, clean up transient world state, and optionally
+re-layout and record damage on MORPH."
+  (when (and (eq (owner submorph) morph)
+             (member submorph (submorphs morph) :test #'eq))
+    (let ((w (morph-world morph)))
+      (record-morph-damage submorph)
+      (cleanup-detached-subtree-state submorph w)
+      (setf (submorphs morph) (remove submorph (submorphs morph) :test #'eq)
+            (owner submorph) nil)
+      (when relayout-p
+        (if *deferred-layout-morphs*
+            (note-deferred-layout morph)
+            (progn
+              (layout-submorphs morph)
+              (record-morph-damage morph))))))
+  submorph)
