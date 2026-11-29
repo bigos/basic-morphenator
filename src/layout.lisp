@@ -280,6 +280,7 @@ remaining main-axis space evenly across inner gaps."
     (multiple-value-bind (cursor step-gap)
         (main-axis-start-and-gap morph dir subs inner-w inner-h fixed-sum prop-sum)
       (dolist (sub subs)
+        (record-morph-damage sub)
         (multiple-value-bind (new-w new-h)
             (layout-child-dimensions sub dir inner-w inner-h rem prop-sum)
           (let ((ext (ensure-extent sub)))
@@ -296,7 +297,8 @@ remaining main-axis space evenly across inner gaps."
                                              pad-x inner-w new-w)))
                (set-location-xy sub x-pos (round cursor))
                (incf cursor (+ new-h step-gap)))))
-          (layout-submorphs sub))))))
+          (record-morph-damage sub)
+          (layout-submorphs sub)))))
 
 (defmethod layout-submorphs ((morph layout-morph))
   (let* ((subs (submorphs morph))

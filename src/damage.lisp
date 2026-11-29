@@ -63,7 +63,7 @@ Returns (VALUES cx cy cw ch) or NIL if empty/outside viewport."
       (let ((cw (- x2 x1))
             (ch (- y2 y1)))
         (when (and (> cw 0) (> ch 0))
-          (assert (and (realp cx) (realp cy) (> cw 0) (> ch 0)))
+          (assert (and (realp x1) (realp y1) (> cw 0) (> ch 0)))
           (values x1 y1 cw ch))))))
 
 ;;; ---------------- rect plists -----------------------------------------------

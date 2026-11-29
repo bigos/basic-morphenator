@@ -23,12 +23,15 @@
       (setf (extent morph) (make-instance 'extent))))
 
 (defun set-location-xy (morph x y)
-  "Update MORPH's location coordinates to (X, Y) in place when possible."
+  "Update MORPH's location coordinates to (X, Y) in place when possible,
+recording damage for both old and new positions."
   (let ((loc (location morph)))
+    (record-morph-damage morph)
     (if loc
         (setf (x loc) x
               (y loc) y)
-        (setf (location morph) (build-location x y)))
+        (setf loc (setf (location morph) (build-location x y))))
+    (record-morph-damage morph)
     loc))
 
 ;;; ---------------- local coordinates -----------------------------------------
