@@ -95,17 +95,38 @@ Returns (VALUES cx cy cw ch) or NIL if empty/outside viewport."
              (h (- (max ay2 by2) y)))
         (list :x x :y y :w w :h h)))))
 
+;; (defun coalesce-damage-rects (rects)
+;;   "Merge all overlapping or touching rectangles in RECTS."
+;;   (let ((acc '()))
+;;     (dolist (r rects (nreverse acc))
+;;       (let ((current r)
+;;             (remaining '()))
+;;         (dolist (existing acc)
+;;           (if (rects-overlap-or-touch-p current existing)
+;;               (setf current (merge-rects current existing))
+;;               (push existing remaining)))
+;;         (setf acc (cons current (nreverse remaining)))))))
+
 (defun coalesce-damage-rects (rects)
-  "Merge all overlapping or touching rectangles in RECTS."
-  (let ((acc '()))
-    (dolist (r rects (nreverse acc))
-      (let ((current r)
-            (remaining '()))
-        (dolist (existing acc)
-          (if (rects-overlap-or-touch-p current existing)
-              (setf current (merge-rects current existing))
-              (push existing remaining)))
-        (setf acc (cons current (nreverse remaining)))))))
+  (let ((remaining (copy-list rects)))
+    (loop
+      (let ((merged nil)
+            (changed nil))
+        (dolist (r1 remaining)
+          (unless merged
+            (dolist (r2 remaining)
+              (when (and (not (eq r1 r2))
+                         (rects-overlap-or-touch-p r1 r2))
+                (setf merged (merge-rects r1 r2)
+                      changed t)))))
+        (if changed
+            (setf remaining
+                  (cons merged
+                        (remove-if (lambda (r)
+                                     (or (eq r (first remaining))
+                                         (equal r r)))
+                                   remaining)))
+            (return (nreverse remaining)))))))
 
 ;;; ---------------- record ----------------------------------------------------
 (defun record-damage-rect (world x y w h)

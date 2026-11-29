@@ -213,7 +213,7 @@ Record damage for old/new tooltip rects and return T if the visible tooltip targ
             (cairo:save)
             (unwind-protect
                  (progn
-                   ;; commenting out this line hides the rendering problem
+                   ;; TODO commenting out this line hides the rendering problem
                    ;; (apply-damage-clip rects)
                    (draw-box-rect 0 0 (x ext) (y ext) "grey")
                    (dolist (m (submorphs morph))
