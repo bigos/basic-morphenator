@@ -1,6 +1,7 @@
 (defpackage #:basic-morphenator
   (:use #:cl)
   (:import-from #:defclass-std #:defclass/std)
+  (:shadow #:step)
   (:export
    ;; Special variables & world/model lookup
    #:*basic-morphenator-model*
@@ -32,6 +33,9 @@
    #:pluggable-button-morph
    #:pluggable-scroll-pane
    #:text-model-morph
+   #:message-send
+   #:morphic-alarm
+   #:step-message
 
    ;; Slot accessors (also exports their (setf ...) functions)
    #:x
@@ -47,12 +51,25 @@
    #:extent
    #:color
    #:border-width
+   #:border-color
    #:active-hand
    #:keyboard-focus
    #:pressed-morph
    #:needs-redraw-p
    #:morph-id-counter
    #:damage-recorder
+   #:step-list
+   #:last-cycle-time
+   #:alarms
+   #:last-alarm-time
+   #:last-cycle-had-any-event
+   #:schedule-time
+   #:num-args
+   #:step-time
+   #:last-evaluation-time
+   #:receiver
+   #:selector
+   #:arguments
    #:hover-position
    #:direction
    #:separation
@@ -73,7 +90,6 @@
    #:checkbox-morph
    #:box-size
    #:checked-color
-   #:border-color
 
    ;; Tree, geometry & layout operations
    #:add-morph
@@ -111,11 +127,24 @@
    #:refresh-world-labels
    #:active-tooltip-morph
 
-   ;; Events, focus & text helpers
+   ;; Events, focus, stepping & text helpers
    #:process-mouse-over
    #:handle-event-mouse-button
    #:accepts-keyboard-focus-p
    #:world-keyboard-focus
+   #:morphic-now-ms
+   #:invoke-message-send
+   #:wants-steps-p
+   #:step-time
+   #:step
+   #:schedule-alarm
+   #:cancel-alarm
+   #:remove-alarms-for
+   #:register-step
+   #:unregister-step
+   #:run-alarms
+   #:run-steps
+   #:advance-world-clock
    #:widget-text
    #:active-text-morph
    #:move-text-cursor

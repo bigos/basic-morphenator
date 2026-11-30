@@ -1,9 +1,6 @@
-(defpackage #:basic-morphenator-test
-  (:use #:cl
-        #:basic-morphenator
-        #:fiveam)
-  (:local-nicknames (#:bm #:basic-morphenator))
-  (:export #:run!
-           #:basic-morphenator-suite)
-  (:import-from #:basic-morphenator
-                ))
+(defpackage #:demo-morphenator-test
+  (:use #:cl #:basic-morphenator #:demo-morphenator)
+  (:shadowing-import-from #:basic-morphenator #:step)
+  (:local-nicknames (#:bm #:basic-morphenator)
+                    (#:dm #:demo-morphenator))
+  (:export #:run-all-tests))
