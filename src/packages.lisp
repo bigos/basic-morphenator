@@ -47,7 +47,6 @@
    #:extent
    #:color
    #:border-width
-   #:border-color
    #:active-hand
    #:keyboard-focus
    #:pressed-morph
