@@ -29,16 +29,6 @@
     (:oblique     (values :oblique :normal))
     (:bold-italic (values :italic  :bold))))
 
-(defun resolve-font-spec (morph)
-  "Return (VALUES family size slant weight color) for MORPH."
-  (let* ((plist (morph-font-plist morph))
-         (family (or (getf plist :family) *default-font-family*))
-         (size (or (getf plist :size) *default-font-size*))
-         (color (or (getf plist :color) *default-text-color*)))
-    (multiple-value-bind (slant weight)
-        (emphasis-to-cairo-style (morph-emphasis morph))
-      (values family size slant weight color))))
-
 (defun font-baseline-y (size)
   "Compute a clean text baseline y-offset from font SIZE."
   (max 1 (round (* size 0.8))))
