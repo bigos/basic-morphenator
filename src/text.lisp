@@ -29,21 +29,6 @@
     (:oblique     (values :oblique :normal))
     (:bold-italic (values :italic  :bold))))
 
-(defun resolve-font-spec (morph-or-plist)
-  "Return (VALUES family size slant weight color) for MORPH-OR-PLIST."
-  (let* ((plist (if (and morph-or-plist (listp morph-or-plist))
-                    morph-or-plist
-                    (morph-font-plist morph-or-plist)))
-         (emphasis (if (and morph-or-plist (not (listp morph-or-plist)))
-                       (morph-emphasis morph-or-plist)
-                       :normal))
-         (family (or (getf plist :family) *default-font-family*))
-         (size (or (getf plist :size) *default-font-size*))
-         (color (or (getf plist :color) *default-text-color*)))
-    (multiple-value-bind (slant weight)
-        (emphasis-to-cairo-style emphasis)
-      (values family size slant weight color))))
-
 (defun font-baseline-y (size)
   "Compute a clean text baseline y-offset from font SIZE."
   (max 1 (round (* size 0.8))))
