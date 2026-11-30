@@ -29,14 +29,19 @@
     (:oblique     (values :oblique :normal))
     (:bold-italic (values :italic  :bold))))
 
-(defun resolve-font-spec (morph)
-  "Return (VALUES family size slant weight color) for MORPH."
-  (let* ((plist (morph-font-plist morph))
+(defun resolve-font-spec (morph-or-plist)
+  "Return (VALUES family size slant weight color) for MORPH-OR-PLIST."
+  (let* ((plist (if (and morph-or-plist (listp morph-or-plist))
+                    morph-or-plist
+                    (morph-font-plist morph-or-plist)))
+         (emphasis (if (and morph-or-plist (not (listp morph-or-plist)))
+                       (morph-emphasis morph-or-plist)
+                       :normal))
          (family (or (getf plist :family) *default-font-family*))
          (size (or (getf plist :size) *default-font-size*))
          (color (or (getf plist :color) *default-text-color*)))
     (multiple-value-bind (slant weight)
-        (emphasis-to-cairo-style (morph-emphasis morph))
+        (emphasis-to-cairo-style emphasis)
       (values family size slant weight color))))
 
 (defun font-baseline-y (size)
@@ -212,18 +217,3 @@ set CURSOR-POS to NEW-CURSOR-POS, optionally clear selection, and invalidate met
 (defun active-cairo-context ()
   "Return the active Cairo context when drawing, or NIL."
   (and (boundp 'cairo:*context*) cairo:*context*))
-
-(defun resolve-font-spec (morph-or-plist)
-  "Return (VALUES family size slant weight color) for MORPH-OR-PLIST."
-  (let* ((plist (if (and morph-or-plist (listp morph-or-plist))
-                    morph-or-plist
-                    (morph-font-plist morph-or-plist)))
-         (emphasis (if (and morph-or-plist (not (listp morph-or-plist)))
-                       (morph-emphasis morph-or-plist)
-                       :normal))
-         (family (or (getf plist :family) *default-font-family*))
-         (size (or (getf plist :size) *default-font-size*))
-         (color (or (getf plist :color) *default-text-color*)))
-    (multiple-value-bind (slant weight)
-        (emphasis-to-cairo-style emphasis)
-      (values family size slant weight color))))
