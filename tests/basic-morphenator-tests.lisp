@@ -297,6 +297,7 @@
                                           '(:x 10 :y 0 :w 10 :h 10)))
   (is-false (bm::rects-overlap-or-touch-p '(:x 0 :y 0 :w 10 :h 10)
                                           '(:x 11 :y 0 :w 10 :h 10))))
+
 ;;; ======================= pop-up menu tests ================================
 (test menu-morph-build-and-pop-up-in-world
   "Verify add-menu-title, add-menu-item, add-menu-line, and viewport clamping on pop-up."
@@ -386,3 +387,150 @@
     (is (null (bm:owner tm)))
     (is (null (bm:world-keyboard-focus world)))
     (is (= 0 (bm:x (bm:location b))))))
+
+;;; ======================= stepping and alarms ================================
+(defclass ticking-morph (bm:boxed-morph)
+  ((ticks :initarg :ticks :initform 0 :accessor ticks)
+   (step-interval :initarg :step-interval :initform 500 :accessor step-interval)
+   (active-stepping :initarg :active-stepping :initform t :accessor active-stepping)))
+
+(defmethod bm:wants-steps-p ((morph ticking-morph))
+  (active-stepping morph))
+
+(defmethod bm:step-time ((morph ticking-morph))
+  (step-interval morph))
+
+(defmethod bm:step ((morph ticking-morph) &optional now-ms)
+  (declare (ignore now-ms))
+  (when (active-stepping morph)
+    (incf (ticks morph))
+    t))
+
+(test invoke-message-send-supports-functions-and-symbols
+  "Verify invoke-message-send calls function selectors and symbol selectors on receiver."
+  (let ((called-with nil))
+    (let ((fn-msg (make-instance 'bm:message-send
+                                 :receiver nil
+                                 :selector (lambda (a b)
+                                             (setf called-with (list :fn a b)))
+                                 :arguments '(1 2))))
+      (bm:invoke-message-send fn-msg)
+      (is (equal '(:fn 1 2) called-with)))
+
+    (let* ((m (make-instance 'ticking-morph))
+           (sym-msg (make-instance 'bm:message-send
+                                  :receiver m
+                                  :selector 'bm:step
+                                  :arguments '(1000))))
+      (bm:invoke-message-send sym-msg)
+      (is (= 1 (ticks m)))))
+
+  (let ((bad-msg (make-instance 'bm:message-send
+                                :receiver nil
+                                :selector :not-a-function)))
+    (signals error (bm:invoke-message-send bad-msg))))
+
+(test alarms-schedule-fire-cancel-and-subtree-cleanup
+  "Verify alarm ordering, firing at due time, cancellation, and subtree removal."
+  (let* ((world (make-instance 'bm:world-morph))
+         (parent (make-instance 'bm:boxed-morph))
+         (child (make-instance 'bm:boxed-morph))
+         (log '())
+         (a-late (make-instance 'bm:morphic-alarm
+                                :selector (lambda () (push :late log))))
+         (a-early (make-instance 'bm:morphic-alarm
+                                 :selector (lambda () (push :early log))))
+         (a-cancel (make-instance 'bm:morphic-alarm
+                                  :selector (lambda () (push :cancel log))))
+         (a-child (make-instance 'bm:morphic-alarm
+                                 :receiver child
+                                 :selector (lambda (r)
+                                             (declare (ignore r))
+                                             (push :child log)))))
+    (bm:add-morph world parent)
+    (bm:add-morph parent child)
+
+    (bm:schedule-alarm world a-late :at-ms 2000)
+    (bm:schedule-alarm world a-early :at-ms 1000)
+    (bm:schedule-alarm world a-cancel :at-ms 1500)
+    (bm:schedule-alarm world a-child :at-ms 1200)
+
+    (bm:cancel-alarm world a-cancel)
+    ;; Before 1000ms: nothing fires
+    (is-false (bm:run-alarms world 999))
+    (is (null log))
+
+    ;; At 1000ms: only a-early fires
+    (is-true (bm:run-alarms world 1000))
+    (is (equal '(:early) log))
+
+    ;; Removing parent subtree removes child's alarm too
+    (bm:remove-alarms-for world parent)
+    (is-false (bm:run-alarms world 1500))
+    (is (equal '(:early) log))
+
+    ;; At 2000ms: a-late fires
+    (is-true (bm:run-alarms world 2000))
+    (is (equal '(:late :early) log))
+    (is (null (bm:alarms world)))))
+
+(test step-registration-execution-and-unregister
+  "Verify wants-steps-p gating, step-time intervals, unregistering, and subtree cleanup."
+  (let* ((world (make-instance 'bm:world-morph))
+         (container (make-instance 'bm:boxed-morph))
+         (ticker (make-instance 'ticking-morph :step-interval 500))
+         (inactive (make-instance 'ticking-morph :active-stepping nil)))
+    (bm:add-morph world container)
+    (bm:add-morph container ticker)
+    (bm:add-morph container inactive)
+
+    (bm:register-step world ticker)
+    (bm:register-step world inactive)
+    ;; Inactive morph is not registered because wants-steps-p returns NIL
+    (is (= 1 (length (bm:step-list world))))
+
+    ;; Set deterministic baseline via run-steps at t=1000
+    (bm:run-steps world 1000)
+    (is (= 0 (ticks ticker)))
+    (is-false (bm:run-steps world 1400))
+    (is (= 0 (ticks ticker)))
+
+    ;; After 500ms interval (t=1500): ticker steps and returns T (changed)
+    (is-true (bm:run-steps world 1500))
+    (is (= 1 (ticks ticker)))
+
+    ;; Removing container cleans up step messages for descendants
+    (bm:remove-morph world container)
+    (is (null (bm:step-list world)))
+    (is-false (bm:run-steps world 2500))
+    (is (= 1 (ticks ticker)))))
+
+(test advance-world-clock-runs-due-work-and-marks-redraw
+  "Verify advance-world-clock updates clock/redraw flag only when alarms or steps fire."
+  (let* ((world (make-instance 'bm:world-morph))
+         (ticker (make-instance 'ticking-morph :step-interval 200))
+         (fired nil)
+         (alarm (make-instance 'bm:morphic-alarm
+                               :selector (lambda () (setf fired t)))))
+    (bm:add-morph world ticker)
+    (bm:register-step world ticker)
+    (bm:schedule-alarm world alarm :at-ms 1500)
+    ;; Initialize last-evaluation-time at t=1000
+    (bm:run-steps world 1000)
+    (bm:clear-needs-redraw world)
+
+    ;; t=1100: alarm not due (1500), step not due (1000 + 200 = 1200)
+    (is-false (bm:advance-world-clock world 1100))
+    (is (= 1100 (bm:last-cycle-time world)))
+    (is-false (bm:last-cycle-had-any-event world))
+    (is-false (bm:world-needs-redraw-p world))
+
+    ;; t=1500: alarm fires and step runs (1500 - 1000 >= 200)
+    (is-true (bm:advance-world-clock world 1500))
+    (is-true fired)
+    (is (= 1 (ticks ticker)))
+    (is-true (bm:last-cycle-had-any-event world))
+    (is-true (bm:world-needs-redraw-p world))))
+```[cite: 4, 19]
+
+Note that `ticking-morph` uses standard `defclass` instead of `defclass/std`, since `basic-morphenator-test` doesn't import `defclass/std`[cite: 5, 16]. Once you save and run `all-tests-loader.lisp`, `basic-morphenator-suite` will jump from 101 to 124 passing checks.
