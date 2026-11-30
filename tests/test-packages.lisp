@@ -1,6 +1,5 @@
-(defpackage #:demo-morphenator-test
-  (:use #:cl #:basic-morphenator #:demo-morphenator)
+(defpackage #:basic-morphenator-test
+  (:use #:cl #:basic-morphenator)
   (:shadowing-import-from #:basic-morphenator #:step)
-  (:local-nicknames (#:bm #:basic-morphenator)
-                    (#:dm #:demo-morphenator))
+  (:local-nicknames (#:bm #:basic-morphenator))
   (:export #:run-all-tests))
