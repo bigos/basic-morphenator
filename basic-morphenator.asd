@@ -17,6 +17,7 @@
                (:file "text")
                (:file "drawing")
                (:file "protocols")
+               (:file "stepping")
                (:file "layout")
                (:file "events")
                (:file "rendering")

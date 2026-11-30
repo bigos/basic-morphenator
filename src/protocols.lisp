@@ -126,3 +126,41 @@
                       for sub-chain = (morphs-at sub x y nx ny)
                       when sub-chain append sub-chain
                         when sub-chain return sub-chain)))))))
+
+(defgeneric wants-steps-p (morph)
+  (:documentation "Return T if MORPH participates in periodic world stepping.")
+  (:method ((morph morph)) nil))
+
+(defgeneric step-time (morph)
+  (:documentation "Return MORPH's desired step interval in milliseconds.")
+  (:method ((morph morph)) 1000))
+
+(defgeneric step (morph &optional now-ms)
+  (:documentation "Perform periodic update for MORPH at NOW-MS. Return T if redraw is needed.")
+  (:method ((morph morph) &optional now-ms)
+    (declare (ignore now-ms))
+    nil))
+
+(defgeneric schedule-alarm (world alarm &key at-ms in-ms)
+  (:documentation "Schedule ALARM on WORLD for AT-MS, IN-MS from now, or its existing schedule-time."))
+
+(defgeneric cancel-alarm (world alarm)
+  (:documentation "Remove ALARM from WORLD's scheduled alarms."))
+
+(defgeneric remove-alarms-for (world target)
+  (:documentation "Remove any alarms on WORLD whose receiver is TARGET or inside TARGET's subtree."))
+
+(defgeneric register-step (world morph &key step-time)
+  (:documentation "Register MORPH for periodic stepping on WORLD if (WANTS-STEPS-P MORPH) is true."))
+
+(defgeneric unregister-step (world morph)
+  (:documentation "Remove step messages for MORPH or any morph inside MORPH's subtree from WORLD."))
+
+(defgeneric run-alarms (world &optional now-ms)
+  (:documentation "Fire all alarms on WORLD due at or before NOW-MS. Return T if any alarm ran."))
+
+(defgeneric run-steps (world &optional now-ms)
+  (:documentation "Run due step messages on WORLD at NOW-MS. Return T if any step changed state."))
+
+(defgeneric advance-world-clock (world &optional now-ms)
+  (:documentation "Advance WORLD's clock to NOW-MS, run due alarms and steps, and mark redraw if needed."))

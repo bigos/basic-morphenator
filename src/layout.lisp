@@ -45,9 +45,11 @@ after BODY completes."
 
 ;;; =============== add / remove morph =========================================
 (defun cleanup-detached-subtree-state (submorph world)
-  "Clear pressed, keyboard-focus, hover, and tooltip state on WORLD if any
-active target lies inside SUBMORPH's subtree."
+  "Clear pressed, keyboard-focus, hover, tooltip, alarm, and step state on WORLD
+  if any active target lies inside SUBMORPH's subtree."
   (when (and world (typep world 'world-morph))
+    (remove-alarms-for world submorph)
+    (unregister-step world submorph)
     (let ((pressed (pressed-morph world)))
       (when (and pressed (morph-ancestor-p pressed submorph))
         (setf (is-pressed pressed) nil
