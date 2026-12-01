@@ -26,17 +26,6 @@
       (call-next-method))
     (draw-morph-label morph txt)))
 
-(defmethod render ((morph pluggable-button-morph))
-  (let* ((toggled-p (and (state-selector morph)
-                         (funcall (state-selector morph))))
-         (fill (cond
-                 ((is-pressed morph) "red")
-                 ((mouse-is-over morph) (or (mouse-over-color morph) (color morph)))
-                 (toggled-p (or (mouse-over-color morph) "lime"))
-                 (t (color morph)))))
-    (draw-morph-box morph fill))
-  (draw-morph-label morph (label morph)))
-
 (defmethod widget-text ((morph text-model-morph))
   (if (text-getter morph)
       (funcall (text-getter morph) (model morph))
