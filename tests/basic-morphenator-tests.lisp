@@ -489,48 +489,47 @@
     ;; Inactive morph is not registered because wants-steps-p returns NIL
     (is (= 1 (length (bm:step-list world))))
 
-    ;; Set deterministic baseline via run-steps at t=1000
-    (bm:run-steps world 1000)
-    (is (= 0 (ticks ticker)))
-    (is-false (bm:run-steps world 1400))
-    (is (= 0 (ticks ticker)))
+    (let ((t0 (bm:morphic-now-ms)))
+      ;; Set deterministic baseline via run-steps at t0
+      (bm:run-steps world t0)
+      (is (= 0 (ticks ticker)))
+      (is-false (bm:run-steps world (+ t0 400)))
+      (is (= 0 (ticks ticker)))
 
-    ;; After 500ms interval (t=1500): ticker steps and returns T (changed)
-    (is-true (bm:run-steps world 1500))
-    (is (= 1 (ticks ticker)))
+      ;; After 500ms interval (t0 + 500): ticker steps and returns T (changed)
+      (is-true (bm:run-steps world (+ t0 500)))
+      (is (= 1 (ticks ticker)))
 
-    ;; Removing container cleans up step messages for descendants
-    (bm:remove-morph world container)
-    (is (null (bm:step-list world)))
-    (is-false (bm:run-steps world 2500))
-    (is (= 1 (ticks ticker)))))
+      ;; Removing container cleans up step messages for descendants
+      (bm:remove-morph world container)
+      (is (null (bm:step-list world)))
+      (is-false (bm:run-steps world (+ t0 1500)))
+      (is (= 1 (ticks ticker))))))
 
 (test advance-world-clock-runs-due-work-and-marks-redraw
   "Verify advance-world-clock updates clock/redraw flag only when alarms or steps fire."
   (let* ((world (make-instance 'bm:world-morph))
          (ticker (make-instance 'ticking-morph :step-interval 200))
          (fired nil)
+         (t0 (bm:morphic-now-ms))
          (alarm (make-instance 'bm:morphic-alarm
                                :selector (lambda () (setf fired t)))))
     (bm:add-morph world ticker)
     (bm:register-step world ticker)
-    (bm:schedule-alarm world alarm :at-ms 1500)
-    ;; Initialize last-evaluation-time at t=1000
-    (bm:run-steps world 1000)
+    (bm:schedule-alarm world alarm :at-ms (+ t0 500))
+    ;; Initialize last-evaluation-time at t0
+    (bm:run-steps world t0)
     (bm:clear-needs-redraw world)
 
-    ;; t=1100: alarm not due (1500), step not due (1000 + 200 = 1200)
-    (is-false (bm:advance-world-clock world 1100))
-    (is (= 1100 (bm:last-cycle-time world)))
+    ;; t0 + 100: alarm not due (+500), step not due (+200)
+    (is-false (bm:advance-world-clock world (+ t0 100)))
+    (is (= (+ t0 100) (bm:last-cycle-time world)))
     (is-false (bm:last-cycle-had-any-event world))
     (is-false (bm:world-needs-redraw-p world))
 
-    ;; t=1500: alarm fires and step runs (1500 - 1000 >= 200)
-    (is-true (bm:advance-world-clock world 1500))
+    ;; t0 + 500: alarm fires and step runs (500 >= 200)
+    (is-true (bm:advance-world-clock world (+ t0 500)))
     (is-true fired)
     (is (= 1 (ticks ticker)))
     (is-true (bm:last-cycle-had-any-event world))
     (is-true (bm:world-needs-redraw-p world))))
-```[cite: 4, 19]
-
-Note that `ticking-morph` uses standard `defclass` instead of `defclass/std`, since `basic-morphenator-test` doesn't import `defclass/std`[cite: 5, 16]. Once you save and run `all-tests-loader.lisp`, `basic-morphenator-suite` will jump from 101 to 124 passing checks.
