@@ -175,7 +175,7 @@
 
 (defun update-tooltip-anchor (world x y)
   "Anchor tooltip at (X, Y) when entering a tooltip-bearing morph, or clear it on exit.
-Record damage for old/new tooltip rects and return T if the visible tooltip target changed."
+  Record damage for old/new tooltip rects and return T if the visible tooltip target changed."
   (let* ((hand (and world (active-hand world)))
          (target (active-tooltip-morph world))
          (prev-target (and hand (tooltip-morph hand))))
@@ -299,3 +299,42 @@ Record damage for old/new tooltip rects and return T if the visible tooltip targ
           (gui-color:set-rgba default-color)
           (cairo:move-to (+ bx bs 8) (font-baseline-y size))
           (cairo:show-text lbl))))))
+
+(defun draw-button-label (morph text)
+  "Draw TEXT centered horizontally and vertically inside MORPH's extent."
+  (render-prepare-to-show-text morph)
+  (multiple-value-bind (family size slant weight default-color)
+      (resolve-font-spec morph)
+    (declare (ignore family slant weight))
+    (let* ((str (or text ""))
+           (ext (and (typep morph 'boxed-morph) (extent morph)))
+           (w (if (and ext (x ext)) (x ext) 0))
+           (h (if (and ext (y ext)) (y ext) 0))
+           (ctx (active-cairo-context)))
+      (multiple-value-bind (text-w text-h)
+          (if ctx
+              (multiple-value-bind (xb yb width height) (cairo:text-extents str)
+                (declare (ignore xb yb))
+                (values (or width 0) (or height 0)))
+              (values 0 0))
+        (let* ((offset-x (if (and (> w 0) (> text-w 0))
+                             (max 0.0 (/ (- w text-w) 2.0))
+                             0.0))
+               (offset-y (if (and (> h 0) (> text-h 0))
+                             (max (font-baseline-y size)
+                                  (+ (/ (- h text-h) 2.0) text-h))
+                             (font-baseline-y size))))
+          (cairo:move-to offset-x offset-y)
+          (gui-color:set-rgba default-color)
+          (cairo:show-text str))))))
+
+(defmethod render ((morph pluggable-button-morph))
+  (let* ((toggled-p (and (state-selector morph)
+                         (funcall (state-selector morph))))
+         (fill (cond
+                 ((is-pressed morph) "red")
+                 ((mouse-is-over morph) (or (mouse-over-color morph) (color morph)))
+                 (toggled-p (or (mouse-over-color morph) "lime"))
+                 (t (color morph)))))
+    (draw-button-box morph fill))
+  (draw-button-label morph (label morph)))
