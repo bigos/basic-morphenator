@@ -30,6 +30,7 @@
    #:layout-spec
    #:label-morph
    #:pluggable-morph
+   #:image-morph
    #:pluggable-button-morph
    #:pluggable-scroll-pane
    #:text-model-morph
@@ -38,6 +39,8 @@
    #:step-message
 
    ;; Slot accessors (also exports their (setf ...) functions)
+   #:image-path
+   #:image-surface
    #:x
    #:y
    #:world
