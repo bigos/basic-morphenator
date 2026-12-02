@@ -327,3 +327,35 @@
                  (t (color morph)))))
     (draw-button-box morph fill))
   (draw-button-label morph (label morph)))
+
+;;; ------------ image morph ---------------------------------------------------
+(defun ensure-image-surface (morph)
+  "Load and cache a Cairo PNG surface for MORPH when IMAGE-PATH is set."
+  (let* ((path (and (slot-boundp morph 'image-path) (image-path morph)))
+         (resolved (and path (probe-file path)))
+         (surf (and (slot-boundp morph 'image-surface) (image-surface morph))))
+    (cond
+      (surf surf)
+      (resolved
+       (setf (image-surface morph)
+             (cairo:image-surface-create-from-png (namestring resolved))))
+      (t nil))))
+
+(defmethod render ((morph image-morph))
+  (call-next-method)
+  (let* ((ext (extent morph))
+         (w (and ext (x ext)))
+         (h (and ext (y ext)))
+         (surf (and (active-cairo-context) (ensure-image-surface morph))))
+    (when (and surf w h (> w 0) (> h 0))
+      (let ((img-w (cairo:image-surface-get-width surf))
+            (img-h (cairo:image-surface-get-height surf)))
+        (when (and img-w img-h (> img-w 0) (> img-h 0))
+          (cairo:save)
+          (unwind-protect
+               (progn
+                 (cairo:scale (/ w (float img-w)) (/ h (float img-h)))
+                 (cairo:set-source-surface surf 0 0)
+                 (cairo:rectangle 0 0 img-w img-h)
+                 (cairo:fill-path))
+            (cairo:restore)))))))

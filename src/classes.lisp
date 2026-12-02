@@ -189,6 +189,10 @@
   ((model)
    (menu-n-shortcuts-key)))
 
+(defclass/std image-morph (boxed-morph)
+  ((image-path :std nil)
+   (image-surface :std nil)))
+
 (defclass/std pluggable-button-morph (pluggable-morph)
   ((label)
    (font)
