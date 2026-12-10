@@ -66,13 +66,18 @@
   "Measure STR width via cl-cairo2 when actively drawing, otherwise estimate from font size."
   (let* ((s (or str ""))
          (size (nth-value 1 (resolve-font-spec morph-or-plist)))
-         (fallback (* (length s) size 0.5d0)))
+         ;; Ubuntu Mono at size 15 is ~9px per character (~0.6 * size); adjust if your font differs.
+         (fallback (* (length s) size 0.6d0)))
     (if (zerop (length s))
         0.0d0
         (let ((measured
                 (when (active-cairo-context)
                   (render-prepare-to-show-text morph-or-plist)
-                  (nth-value 4 (cairo:text-extents s)))))
+                  (multiple-value-bind (x-bearing y-bearing width height x-advance y-advance)
+                      (cairo:text-extents s)
+                    (declare (ignore y-bearing height y-advance))
+                    (max (or x-advance 0.0d0)
+                         (+ (or x-bearing 0.0d0) (or width 0.0d0)))))))
           (if (and (numberp measured) (plusp measured))
               measured
               fallback)))))
