@@ -44,6 +44,95 @@
     (when (and fm (typep fm 'text-model-morph))
       fm)))
 
+;;; ---------------- button enable state ---------------------------------------
+(defun button-enabled-p (morph)
+  "Return T if MORPH is enabled (or has no ENABLE-SELECTOR), NIL otherwise."
+  (let ((sel (and (slot-boundp morph 'enable-selector)
+                  (enable-selector morph))))
+    (if sel
+        (not (null (funcall sel)))
+        t)))
+
+;;; ---------------- list state & helpers --------------------------------------
+(defun list-items (morph)
+  "Return the sequence of items displayed by PLUGGABLE-LIST-MORPH."
+  (if (list-getter morph)
+      (funcall (list-getter morph) (model morph))
+      (items morph)))
+
+(defun list-selected-index (morph)
+  "Return the 1-based selected item index (or 0 when unselected) for MORPH."
+  (if (index-getter morph)
+      (or (funcall (index-getter morph) (model morph)) 0)
+      (selected-index morph)))
+
+(defun ensure-list-selection-visible (morph)
+  "Adjust SCROLL-Y so the currently selected row in MORPH is visible within its extent."
+  (let* ((idx (list-selected-index morph))
+         (ext (extent morph))
+         (h (if (and ext (y ext)) (y ext) 0))
+         (ih (max 1 (item-height morph)))
+         (count (length (list-items morph)))
+         (max-scroll (max 0 (- (* count ih) h))))
+    (when (plusp idx)
+      (let* ((top (* (1- idx) ih))
+             (bot (+ top ih)))
+        (cond
+          ((< top (scroll-y morph))
+           (setf (scroll-y morph) top))
+          ((> bot (+ (scroll-y morph) h))
+           (setf (scroll-y morph) (- bot h))))))
+    (setf (scroll-y morph) (max 0 (min (scroll-y morph) max-scroll)))))
+
+(defun (setf list-selected-index) (idx morph)
+  "Set 1-based selected item index (or 0 to clear selection) on MORPH."
+  (let* ((all (list-items morph))
+         (count (length all))
+         (clamped (if (zerop count)
+                      0
+                      (max 0 (min idx count)))))
+    (if (index-setter morph)
+        (funcall (index-setter morph) clamped (model morph))
+        (setf (selected-index morph) clamped))
+    (ensure-list-selection-visible morph)
+    clamped))
+
+(defun handle-list-key-pressed (list-morph entered key-name)
+  "Handle Up/Down/Home/End navigation and prefix type-ahead for PLUGGABLE-LIST-MORPH."
+  (let* ((all (list-items list-morph))
+         (count (length all))
+         (cur (list-selected-index list-morph)))
+    (cond
+      ((zerop count) nil)
+      ((string-equal key-name "Up")
+       (setf (list-selected-index list-morph) (if (zerop cur) 1 (max 1 (1- cur))))
+       t)
+      ((string-equal key-name "Down")
+       (setf (list-selected-index list-morph) (if (zerop cur) 1 (min count (1+ cur))))
+       t)
+      ((string-equal key-name "Home")
+       (setf (list-selected-index list-morph) 1)
+       t)
+      ((string-equal key-name "End")
+       (setf (list-selected-index list-morph) count)
+       t)
+      ((printable-input-p entered nil)
+       (let* ((now (morphic-now-ms))
+              (buf (if (> (- now (last-typeahead-ms list-morph)) 800)
+                       entered
+                       (concatenate 'string (typeahead-buffer list-morph) entered)))
+              (match-pos (position-if (lambda (item)
+                                        (let ((s (format nil "~A" item)))
+                                          (and (>= (length s) (length buf))
+                                               (string-equal buf s :end2 (length buf)))))
+                                      all)))
+         (setf (last-typeahead-ms list-morph) now
+               (typeahead-buffer list-morph) buf)
+         (when match-pos
+           (setf (list-selected-index list-morph) (1+ match-pos)))
+         t))
+      (t nil))))
+
 ;;; ================= events ===================================================
 (defun release-world-pressed-morph (world)
   (when (and world (pressed-morph world))
@@ -79,6 +168,10 @@
 (defmethod handle-event-mouse-button ((morph pluggable-button-morph) (event symbol) button x y)
   (declare (ignore button))
   (let ((w (morph-target-world morph)))
+    (unless (button-enabled-p morph)
+      (when (and w (eq event :released))
+        (release-world-pressed-morph w))
+      (return-from handle-event-mouse-button nil))
     (case event
       (:pressed
        (setf (is-pressed morph) t)
@@ -93,6 +186,24 @@
          (record-morph-damage morph)
          (when (and was-pressed inside-p)
            (trigger-button-action morph)))))))
+
+(defmethod handle-event-mouse-button ((morph pluggable-list-morph) (event symbol) button x y)
+  (declare (ignore button x))
+  (let ((w (morph-target-world morph)))
+    (when (eq event :pressed)
+      (when w
+        (setf (world-keyboard-focus w) morph))
+      (multiple-value-bind (dx dy) (morph-global-offset morph)
+        (declare (ignore dx))
+        (let* ((local-y (+ (- y dy) (scroll-y morph)))
+               (ih (max 1 (item-height morph)))
+               (all (list-items morph))
+               (clicked (1+ (floor local-y ih))))
+          (setf (list-selected-index morph)
+                (if (and (>= clicked 1) (<= clicked (length all)))
+                    clicked
+                    0))
+          (record-morph-damage morph))))))
 
 (defmethod handle-event-mouse-button ((morph text-model-morph) (event symbol) button x y)
   (declare (ignore button y))

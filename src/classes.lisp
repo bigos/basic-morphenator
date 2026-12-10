@@ -180,6 +180,19 @@
    (left-morphs)))
 
 ;;; morphic - widgets ----------------------------------------------------------
+(defclass/std pluggable-list-morph (pluggable-scroll-pane)
+  ((list-getter :type (or null function))
+   (index-getter :type (or null function))
+   (index-setter :type (or null function))
+   (items :std nil)
+   (selected-index :std 0 :type integer)
+   (scroll-y :std 0 :type number)
+   (item-height :std 22 :type integer)
+   (font)
+   (selection-color :std "light steel blue")
+   (typeahead-buffer :std "")
+   (last-typeahead-ms :std 0)))
+
 (defclass/std label-morph (boxed-morph)
   ((font)
    (emphasis)
