@@ -266,9 +266,7 @@
             (cairo:save)
             (unwind-protect
                  (progn
-                   ;; Keeping (apply-damage-clip rects) commented out in render-world (rendering.lisp)
-                   ;; ensures the full world background, owner containers, and surrounding widgets
-                   ;; draw completely on every redraw pass without being clipped out on a non-persistent Cairo context.
+                   ;; Clip drawing to recorded dirty rectangles before rendering the world and submorphs.
                    (apply-damage-clip rects)
                    (draw-box-rect 0 0 (x ext) (y ext) bg-color)
                    (dolist (m (submorphs morph))
