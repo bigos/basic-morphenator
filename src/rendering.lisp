@@ -269,7 +269,7 @@
                    ;; Keeping (apply-damage-clip rects) commented out in render-world (rendering.lisp)
                    ;; ensures the full world background, owner containers, and surrounding widgets
                    ;; draw completely on every redraw pass without being clipped out on a non-persistent Cairo context.
-                   ;; (apply-damage-clip rects)
+                   (apply-damage-clip rects)
                    (draw-box-rect 0 0 (x ext) (y ext) bg-color)
                    (dolist (m (submorphs morph))
                      (render-morph m 0 0)))
