@@ -164,3 +164,5 @@
 
 (defgeneric advance-world-clock (world &optional now-ms)
   (:documentation "Advance WORLD's clock to NOW-MS, run due alarms and steps, and mark redraw if needed."))
+
+(defmethod accepts-keyboard-focus-p ((morph pluggable-list-morph)) t)

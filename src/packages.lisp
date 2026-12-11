@@ -180,4 +180,18 @@
    #:active-menus
    #:update-tooltip-anchor
    #:clear-tooltip-anchor
+
+   ;; list
+   #:pluggable-list-morph
+   #:list-getter
+   #:index-getter
+   #:index-setter
+   #:items
+   #:selected-index
+   #:scroll-y
+   #:item-height
+   #:selection-color
+   #:list-items
+   #:list-selected-index
+   #:handle-list-key-pressed
    ))
