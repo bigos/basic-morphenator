@@ -132,3 +132,15 @@ Returns (VALUES cx cy cw ch) or NIL if empty/outside viewport."
             (multiple-value-bind (dx dy) (morph-global-offset morph)
               (record-damage-rect world dx dy (x (extent morph)) (y (extent morph))))
             (mark-needs-redraw world))))))
+
+(defun flush-world-damage-to-window (world lisp-window &optional log)
+  "If WORLD needs redraw, queue its recorded damage rects (if any) on LISP-WINDOW,
+flush them to REDRAW-CANVAS, and clear WORLD's redraw/damage state."
+  (when (and world (typep world 'world-morph) lisp-window)
+    (when (world-needs-redraw-p world)
+      (let ((rects (copy-list (damage-recorder world))))
+        (when rects
+          (gui-window:note-damage lisp-window rects))
+        (gui-window:flush-damage lisp-window log)
+        (clear-needs-redraw world))
+      t)))
