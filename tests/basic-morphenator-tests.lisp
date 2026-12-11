@@ -533,3 +533,66 @@
     (is (= 1 (ticks ticker)))
     (is-true (bm:last-cycle-had-any-event world))
     (is-true (bm:world-needs-redraw-p world))))
+;;; ========================= damage flush bridge ============================
+(test flush-world-damage-to-window-no-op-when-clean
+  "FLUSH-WORLD-DAMAGE-TO-WINDOW returns NIL and does not redraw when world needs no redraw."
+  (let* ((gui-app:*lisp-app* (gui-app:make-lisp-app))
+         (world (make-instance 'world-morph))
+         (win (make-instance 'gui-window:lisp-window :gir-window :dmg-clean-win))
+         (draw-count 0)
+         (gui-app:*client*
+           (make-instance 'gui-app:client
+                          :draw (lambda (w)
+                                  (declare (ignore w))
+                                  (incf draw-count)))))
+    (clear-needs-redraw world)
+    (is-false (flush-world-damage-to-window world win))
+    (is (= 0 draw-count))
+    (is (null (gui-window:pending-damage win)))))
+
+(test flush-world-damage-to-window-full-redraw-when-flagged-without-rects
+  "FLUSH-WORLD-DAMAGE-TO-WINDOW triggers a full redraw (NIL damage-rects) and clears flag."
+  (let* ((gui-app:*lisp-app* (gui-app:make-lisp-app))
+         (world (make-instance 'world-morph))
+         (win (make-instance 'gui-window:lisp-window :gir-window :dmg-full-win))
+         (seen-rects :unset)
+         (gui-app:*client*
+           (make-instance 'gui-app:client
+                          :draw (lambda (w)
+                                  (declare (ignore w))
+                                  (setf seen-rects gui-drawing:*last-damage-rects*)))))
+    (gui-window-gtk:window-creation-from-simulation :dmg-full-win win)
+    (gui-window:window-resize 300 200 win)
+    (mark-needs-redraw world)
+    (setf (damage-recorder world) nil)
+
+    (is-true (flush-world-damage-to-window world win))
+    (is (null seen-rects))
+    (is-false (world-needs-redraw-p world))
+    (is (null (damage-recorder world)))
+    (is (null (gui-window:pending-damage win)))))
+
+(test flush-world-damage-to-window-forwards-and-clears-recorded-rects
+  "FLUSH-WORLD-DAMAGE-TO-WINDOW forwards recorded damage rects to REDRAW-CANVAS and clears world state."
+  (let* ((gui-app:*lisp-app* (gui-app:make-lisp-app))
+         (world (make-instance 'world-morph))
+         (win (make-instance 'gui-window:lisp-window :gir-window :dmg-partial-win))
+         (seen-rects :unset)
+         (gui-app:*client*
+           (make-instance 'gui-app:client
+                          :draw (lambda (w)
+                                  (declare (ignore w))
+                                  (setf seen-rects gui-drawing:*last-damage-rects*)))))
+    (gui-window-gtk:window-creation-from-simulation :dmg-partial-win win)
+    (gui-window:window-resize 300 200 win)
+    (clear-needs-redraw world)
+    (record-damage-rect world 10 20 30 40)
+    (record-damage-rect world 100 110 25 15)
+
+    (is-true (flush-world-damage-to-window world win))
+    (is (equal '((:x 10 :y 20 :w 30 :h 40)
+                 (:x 100 :y 110 :w 25 :h 15))
+               seen-rects))
+    (is-false (world-needs-redraw-p world))
+    (is (null (damage-recorder world)))
+    (is (null (gui-window:pending-damage win)))))

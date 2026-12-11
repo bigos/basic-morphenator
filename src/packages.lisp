@@ -162,6 +162,7 @@
    #:printable-input-p
    #:backspace-key-p
    #:return-key-p
+   #:flush-world-damage-to-window
 
    ;; Menu classes & helpers
    #:menu-morph
