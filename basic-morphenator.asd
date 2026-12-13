@@ -1,13 +1,13 @@
 (defsystem "basic-morphenator"
   :version "0.0.1"
-  :author "https://github.com/bigos"
+  :author "Jacek Podkanski <https://github.com/bigos>"
   :license "Unlicense"
-  :depends-on (#:clops-gui/core   ; gui-window, gui-color, gui-app, gui-events, gui-drawing
+  :depends-on (#:morphenator-core
                #:sycamore
                #:closer-mop
                #:defclass-std)
   :pathname "src/"
-  :serial T
+  :serial t
   :components ((:file "packages")
                (:file "helpers")
                (:file "classes")
@@ -22,8 +22,7 @@
                (:file "events")
                (:file "rendering")
                (:file "menus"))
-  :in-order-to ((test-op (test-op "basic-morphenator/tests")))
-  :description "Cuis-style Morphic GUI foundation for clops (framework only).")
+  :in-order-to ((test-op (test-op "basic-morphenator/tests"))))
 
 (defsystem "basic-morphenator/tests"
   :depends-on (#:basic-morphenator #:fiveam)
