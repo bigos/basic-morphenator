@@ -2,7 +2,7 @@
   :version "0.0.1"
   :author "https://github.com/bigos"
   :license "Unlicense"
-  :depends-on (#:clops-gui        ; provides `boxes` package
+  :depends-on (#:clops-gui/core   ; gui-window, gui-color, gui-app, gui-events, gui-drawing
                #:sycamore
                #:closer-mop
                #:defclass-std)
