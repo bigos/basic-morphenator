@@ -2,7 +2,7 @@
 (in-package #:basic-morphenator)
 
 (defun draw-box-rect (x y w h color)
-  (gui-color:set-rgba (or color "yellow"))
+  (set-rgba (or color "yellow"))
   (cairo:rectangle x y w h)
   (cairo:fill-path))
 
@@ -29,7 +29,7 @@
                          (max 0 (/ (- (x ext) text-w) 2.0))
                          0)))
       (cairo:move-to offset-x (font-baseline-y size))
-      (gui-color:set-rgba resolved-color)
+      (set-rgba resolved-color)
       (cairo:show-text str))))
 
 (defun make-layout-spec (&key fixed-width fixed-height
@@ -74,12 +74,12 @@
              (bw (or (and (slot-boundp morph 'border-width) (border-width morph)) 0))
              (bc (and (slot-boundp morph 'border-color) (border-color morph))))
         (when fill-color
-          (gui-color:set-rgba fill-color)
+          (set-rgba fill-color)
           (trace-rect-or-rounded-path 0 0 w h radius)
           (cairo:fill-path))
         (when (and (numberp bw) (> bw 0) bc)
           (let ((inset (/ bw 2.0)))
-            (gui-color:set-rgba bc)
+            (set-rgba bc)
             (cairo:set-line-width bw)
             (trace-rect-or-rounded-path inset inset
                                         (max 0 (- w bw))
