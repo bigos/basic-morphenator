@@ -164,6 +164,7 @@
    #:backspace-key-p
    #:return-key-p
    #:flush-world-damage-to-window
+   #:snapshot-world-png
 
    ;; Menu classes & helpers
    #:menu-morph

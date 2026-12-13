@@ -422,3 +422,14 @@
                  (cairo:rectangle 0 0 img-w img-h)
                  (cairo:fill-path))
             (cairo:restore)))))))
+
+(defun snapshot-world-png (world png-path &key width height)
+  "Render WORLD offscreen via RENDER-WORLD and write a PNG to PNG-PATH."
+  (let* ((ext (and world (typep world 'world-morph) (extent world)))
+         (w (or width (and ext (x ext)) 600))
+         (h (or height (and ext (y ext)) 400)))
+    (mc:render-world-snapshot world
+                              #'render-world
+                              :width w
+                              :height h
+                              :png-path png-path)))
