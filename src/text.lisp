@@ -204,10 +204,6 @@ set CURSOR-POS to NEW-CURSOR-POS, optionally clear selection, and invalidate met
     (setf (cursor-pos morph) 0))
   morph)
 
-(defun active-cairo-context ()
-  "Return the active Cairo context when drawing, or NIL."
-  (and (boundp 'cairo:*context*) cairo:*context*))
-
 (defun resolve-font-spec (morph-or-plist)
   "Return (VALUES family size slant weight color) for MORPH-OR-PLIST."
   (let* ((plist (if (and morph-or-plist (listp morph-or-plist))
