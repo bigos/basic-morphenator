@@ -36,7 +36,7 @@
         (bw (and (slot-boundp morph 'border-width) (border-width morph)))
         (bc (and (slot-boundp morph 'border-color) (border-color morph))))
     (when (and ext bw (plusp bw) bc)
-      (gui-color:set-rgba bc)
+      (set-rgba bc)
       (cairo:set-line-width bw)
       (cairo:rectangle 0.5 0.5 (max 0 (1- (x ext))) (max 0 (1- (y ext))))
       (cairo:stroke))))
@@ -52,7 +52,7 @@
   (multiple-value-bind (family size slant weight default-color)
       (resolve-font-spec morph)
     (declare (ignore family slant weight))
-    (gui-color:set-rgba default-color)
+    (set-rgba default-color)
     (cairo:move-to 8 (font-baseline-y size))
     (cairo:show-text (or (label morph) ""))))
 
