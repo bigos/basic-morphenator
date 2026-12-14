@@ -143,9 +143,11 @@
    #:step
    #:schedule-alarm
    #:cancel-alarm
+   #:cancel-all-alarms
    #:remove-alarms-for
    #:register-step
    #:unregister-step
+   #:unregister-all-steps
    #:run-alarms
    #:run-steps
    #:advance-world-clock
@@ -195,5 +197,4 @@
    #:selection-color
    #:list-items
    #:list-selected-index
-   #:handle-list-key-pressed
-   ))
+   #:handle-list-key-pressed))
