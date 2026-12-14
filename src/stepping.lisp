@@ -118,7 +118,10 @@
              (last-eval (or (last-evaluation-time sm) 0)))
         (when (and target
                    (eq (morph-world target) world)
-                   (>= (max 0 (- now-ms last-eval)) interval))))
+                   (>= (max 0 (- now-ms last-eval)) interval))
+          (setf (last-evaluation-time sm) now-ms)
+          (when (step target now-ms)
+            (setf changed-p t)))))
     changed-p))
 
 (defmethod advance-world-clock ((world world-morph) &optional (now-ms (morphic-now-ms)))
