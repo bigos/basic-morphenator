@@ -13,7 +13,6 @@
    #:current-world
    #:morph-world
    #:morph-target-world
-   #:new-file
 
    ;; Classes
    #:basic-morphenator-model
@@ -33,6 +32,7 @@
    #:pluggable-morph
    #:image-morph
    #:pluggable-button-morph
+   #:checkbox-morph
    #:pluggable-scroll-pane
    #:text-model-morph
    #:message-send
@@ -66,9 +66,7 @@
    #:last-cycle-time
    #:alarms
    #:last-alarm-time
-   #:last-cycle-had-any-event
    #:schedule-time
-   #:num-args
    #:step-time
    #:last-evaluation-time
    #:receiver
@@ -84,16 +82,20 @@
    #:model
    #:label
    #:state-selector
+   #:enable-selector
    #:action-selector
+   #:secondary-action-selector
+   #:is-pressed
+   #:mouse-is-over
+   #:round-button-style
    #:mouse-over-color
+   #:box-size
+   #:checked-color
    #:text
    #:cursor-pos
    #:selection-start
    #:is-selecting
    #:scroll-x
-   #:checkbox-morph
-   #:box-size
-   #:checked-color
 
    ;; Tree, geometry & layout operations
    #:add-morph
@@ -120,6 +122,9 @@
    #:render-morph
    #:render-world
    #:resize
+   #:viewport-bounds
+   #:morph-visible-p
+   #:point-in-viewport-p
    #:morphs-at
    #:contains-point-p
    #:mark-needs-redraw
@@ -160,8 +165,6 @@
    #:clear-text-morph
    #:update-text-drag-selection
    #:finish-text-selection
-   #:invalidate-text-metrics
-   #:safe-text-advance-width
    #:printable-input-p
    #:backspace-key-p
    #:return-key-p
@@ -185,7 +188,7 @@
    #:update-tooltip-anchor
    #:clear-tooltip-anchor
 
-   ;; list
+   ;; List
    #:pluggable-list-morph
    #:list-getter
    #:index-getter
