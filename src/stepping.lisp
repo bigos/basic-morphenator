@@ -61,6 +61,12 @@
                      (alarm-receiver-matches-subtree-p (receiver a) target))
                    (alarms world))))
 
+(defun cancel-all-alarms (world)
+  "Remove all scheduled alarms on WORLD."
+  (when (and world (typep world 'world-morph))
+    (setf (alarms world) nil))
+  nil)
+
 (defmethod register-step ((world world-morph) (morph morph) &key step-time)
   (when (wants-steps-p morph)
     (let* ((interval (or step-time (basic-morphenator:step-time morph) 1000))
@@ -82,6 +88,12 @@
                      (alarm-receiver-matches-subtree-p (receiver sm) morph))
                    (step-list world)))
   morph)
+
+(defun unregister-all-steps (world)
+  "Remove all periodic step registrations on WORLD."
+  (when (and world (typep world 'world-morph))
+    (setf (step-list world) nil))
+  nil)
 
 (defmethod run-alarms ((world world-morph) &optional (now-ms (morphic-now-ms)))
   (let ((fired-p nil)
