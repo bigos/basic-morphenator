@@ -1,6 +1,6 @@
 * Basic-morphenator
 
-A Common Lisp implementation of the Cuis Smalltalk Morphic GUI framework, built on GTK4 and Cairo. It provides a CLOS-based morph hierarchy — morph, placed-morph, boxed-morph, world-morph, hand-morph — together with proportional and fixed layout specs, mouse-over enter/leave tracking, text selection/scrolling/editing, Alt shortcuts, and a FiveAM test suite. The project is at an early stage and is a work in progress.
+A Common Lisp implementation of some elements of the Cuis Smalltalk Morphic GUI framework, built on GTK4 and Cairo. It provides a CLOS-based morph hierarchy — morph, placed-morph, boxed-morph, world-morph, hand-morph — together with proportional and fixed layout specs, mouse-over enter/leave tracking, text selection/scrolling/editing, Alt shortcuts, and a FiveAM test suite. The project is at an early stage and is a work in progress.
 
 It follows the architecture of Cuis-Smalltalk-UI and builds on the sibling project morphenator-core, which supplies headless Cairo drawing, color parsing, the display-host protocol, and snapshot support.
 ** Dependencies
