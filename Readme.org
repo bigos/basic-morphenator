@@ -11,7 +11,9 @@ GTK4 and GObject introspection development files are needed to build the C bindi
 sudo apt install libgtk-4-dev libgirepository-2.0-dev libgtk-4-doc
 #+end_src
 
-Lisp-side dependencies (pulled in automatically by ASDF): morphenator-core, sycamore, closer-mop, defclass-std, and fiveam for tests.
+Morphenator-core has to be pulled from github. https://github.com/bigos/morphenator-core
+
+Other Lisp-side dependencies (pulled in automatically by ASDF): sycamore, closer-mop, defclass-std, and fiveam for tests.
 
 ** Running
 #+begin_src lisp
