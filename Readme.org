@@ -1,32 +1,77 @@
-* Readme
-I am trying to copy elements of Cuis Smalltalk Morphic GUI framework.
+* Basic-morphenator
 
-https://github.com/Cuis-Smalltalk/Cuis-Smalltalk-UI
+A Common Lisp implementation of the Cuis Smalltalk Morphic GUI framework, built on GTK4 and Cairo. It provides a CLOS-based morph hierarchy — morph, placed-morph, boxed-morph, world-morph, hand-morph — together with proportional and fixed layout specs, mouse-over enter/leave tracking, text selection/scrolling/editing, Alt shortcuts, and a FiveAM test suite. The project is at an early stage and is a work in progress.
 
-At the moment this project is at very early stages.
+It follows the architecture of Cuis-Smalltalk-UI and builds on the sibling project morphenator-core, which supplies headless Cairo drawing, color parsing, the display-host protocol, and snapshot support.
+** Dependencies
 
-We have a substantial Cuis-style Morphic foundation in CLOS—complete with morph /
-placed-morph / boxed-morph / world-morph / hand-morph, proportional & fixed
-layout-spec handling, mouse-over enter/leave tracking, text selection/scrolling/
-editing, Alt shortcuts, GTK4/Cairo integration, and a FiveAM test suite.
+GTK4 and GObject introspection development files are needed to build the C bindings:
 
-** dependencies
-#+begin_example
+#+begin_src bash
 sudo apt install libgtk-4-dev libgirepository-2.0-dev libgtk-4-doc
-#+end_example
-
-** running tests
-#+begin_src common-lisp
-  (asdf:load-system "basic-morphenator" :force t)
-
-  ;; example program
-  (basic-morphenator:main)
-
-  ;; tests
-  (asdf:test-system "basic-morphenator")
 #+end_src
 
-** companion project
-We have a project with demo scenes that illustrates the progress of this framework,
+Lisp-side dependencies (pulled in automatically by ASDF): morphenator-core, sycamore, closer-mop, defclass-std, and fiveam for tests.
 
-https://github.com/bigos/demo-morphenator
+** Running
+#+begin_src lisp
+(asdf:load-system "basic-morphenator" :force t)
+
+;; example program
+(basic-morphenator:main)
+
+;; tests
+(asdf:test-system "basic-morphenator")
+#+end_src
+
+** The morph tree
+
+Everything on screen is a morph. A placed-morph adds a location and layout-spec; a boxed-morph adds an extent, color, and border; a paste-up-morph adds a background image; and world-morph is the root of the tree, owning the active hand-morph, damage recorder, step list, and alarms. hand-morph carries mouse/keyboard focus, hover tracking, and the mouse-over handler.
+
+#+begin_example lisp
+(defparameter *world* (make-instance 'world-morph))
+(add-morph *world* (make-instance 'label-morph :contents "Hello, Morphic!"))
+#+end_example
+
+Morphs form a tree via submorphs and owner. Use add-morph and remove-morph to attach and detach subtrees; both maintain layout, per-world IDs, and damage state, and both reject cycles and duplicates. morph-world walks up the owner chain to the enclosing world-morph, and current-world returns the world of the active model (*basic-morphenator-model*).
+
+** Layout
+
+layout-morph arranges its children in a direction (:horizontal or :vertical) with configurable separation, padding-x, padding-y, and alignment (h-align, v-align). Each child may carry a layout-spec:
+
+#+begin_src lisp
+
+(make-layout-spec :fixed-width 120
+                  :proportional-height 0.5
+                  :off-axis-edge-width 0)
+#+end_src
+
+Fixed dimensions win; proportional dimensions are distributed across the remaining main-axis space after subtracting fixed sizes and gaps. If a parent's own cross-axis extent is unconstrained, it grows to fit its children. mark-proportional-gaps keeps the outer padding fixed while splitting the remaining main-axis space evenly between children, and with-deferred-layout batches many add-morph calls so layout-submorphs runs once per touched layout morph. resize on a world-morph rescales proportional children on window resize.
+
+** Rendering and damage
+
+Drawing is pure Cairo via morphenator-core; render and render-morph are generic and specialized per widget class. render-world clips to the recorded damage rectangles, draws the background, recurses through render-morph, and then draws any tooltip overlay. snapshot-world-png renders the world offscreen and writes a PNG.
+
+Damage tracking lives in damage.lisp: record-damage-rect and record-morph-damage queue dirty rectangles on the world, clamped to the viewport and coalesced when they overlap or touch; mark-needs-redraw / clear-needs-redraw manage the redraw flag; and flush-world-damage-to-window hands the queued rects to a morphenator-core display host. reset-damage-recorder drops the queue without clearing the flag.
+
+** Events
+
+Mouse events flow through handle-event-mouse-button, specialized per widget: buttons track is-pressed, press/release inside, and trigger-button-action; pluggable-list-morph selects rows by click and supports Up/Down/Home/End plus prefix type-ahead via handle-list-key-pressed; text-model-morph places the cursor, starts a selection, and extends it on drag via update-text-drag-selection. process-mouse-over diffs the hover chain and calls mouse-enter / mouse-leave on the morphs that gained or lost hover, recording damage for each. Keyboard focus is stored on the world's active hand and accessed through world-keyboard-focus; accepts-keyboard-focus-p decides eligibility, and current-keyboard-focus / morph-has-focus-p query it.
+
+** Stepping and alarms
+
+advance-world-clock runs due morphic-alarms and step-messages and marks the world for redraw if anything fired. schedule-alarm / cancel-alarm / remove-alarms-for manage one-shot alarms; register-step / unregister-step manage periodic steps for morphs where wants-steps-p is true, with the interval given by step-time. invoke-message-send executes a message-send by calling its selector — a function, or a symbol applied to the receiver — with its arguments.
+
+** Widgets
+
+label-morph displays text or a function returning text; pluggable-morph adds a model and menu/shortcut key; pluggable-button-morph adds a label, icon, state and enable selectors, primary and secondary actions, and mouse-over styling; checkbox-morph is a checkable button with a configurable box-size; pluggable-list-morph wraps a scroll pane over a list of items with a selection index, type-ahead buffer, and vertical scrollbar; text-model-morph is an editable single-line field with cursor, selection, and horizontal scrolling; image-morph draws a PNG surface scaled to its extent. menu-morph and menu-item-morph provide pop-up menus: add-menu-title, add-menu-item, and add-menu-line build the menu, pop-up-in-world opens it clamped to the viewport, dismiss-menu closes it, and active-menus lists the open ones. Item actions run on click, and menus close on an outside press unless stays-up is set.
+
+** Text helpers
+
+Text measurement goes through safe-text-advance-width, which uses Cairo text extents while a context is active and falls back to an estimate otherwise, and through ensure-prefix-widths, which caches prefix widths per morph and is invalidated by invalidate-text-metrics. Editing primitives are insert-at-cursor, delete-before-cursor, delete-char-at-cursor, move-text-cursor, clear-text-morph, finish-text-selection, and replace-text-range. Fonts are resolved by resolve-font-spec from a font plist and an emphasis keyword (:normal, :bold, :italic, :oblique, :bold-italic), with *default-font-family* ("Ubuntu Mono"), *default-font-size* (15), and *default-text-color* ("black") as fallbacks. refresh-world-labels re-syncs label extents after text changes.
+
+** Companion projects and license
+
+Demo scenes illustrating the framework's progress live at https://github.com/bigos/demo-morphenator. Released into the public domain under the Unlicense; author Jacek Podkanski, https://github.com/bigos.
+
+The core for low level rendering: https://github.com/bigos/morphenator-core. Released into the public domain under the Unlicense.
