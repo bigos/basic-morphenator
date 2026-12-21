@@ -229,6 +229,16 @@
    (checked-color :initarg :checked-color :initform "lime green" :accessor checked-color)
    (border-color :initarg :border-color :initform "black" :accessor border-color)))
 
+(defclass radio-button-morph (checkbox-morph)
+  ((group :initarg :group :initform nil :accessor radio-group)
+   (value :initarg :value :initform nil :accessor radio-value)))
+
+(defclass/std radio-group ()
+  ((buttons :std '())
+   (selected-button :std nil)
+   (selected-value :std nil)
+   (on-change :std nil :documentation "Optional (lambda (value) ...) callback.")))
+
 (defclass/std pluggable-scroll-pane (pluggable-morph)
   ((scroll-pane)
    (scroller)
