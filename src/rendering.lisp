@@ -338,6 +338,73 @@
           (cairo:move-to (+ bx bs 8) (font-baseline-y size))
           (cairo:show-text lbl))))))
 
+;;; ------------ radio buttons & group -----------------------------------------
+(defun select-radio-button (group button)
+  "Select BUTTON in GROUP, clearing the previous selection and recording damage on both."
+  (let ((prev (selected-button group)))
+    (when (and prev (not (eq prev button)))
+      (record-morph-damage prev))
+    (setf (selected-button group) button
+          (selected-value group) (and button (radio-value button)))
+    (when button
+      (record-morph-damage button))
+    (when (on-change group)
+      (funcall (on-change group) (selected-value group)))
+    button))
+
+(defun make-radio-button (group label value &key tooltip
+                                                (font '(:family "Ubuntu Mono" :size 15 :color "black")))
+  "Create a RADIO-BUTTON-MORPH bound to GROUP and VALUE."
+  (let ((btn nil))
+    (setf btn (make-instance 'radio-button-morph
+                             :group group
+                             :value value
+                             :label label
+                             :tooltip tooltip
+                             :font font
+                             :state-selector (lambda () (eq (selected-button group) btn))
+                             :action-selector (lambda () (select-radio-button group btn))))
+    (setf (buttons group) (append (buttons group) (list btn)))
+    btn))
+
+(defmethod render ((morph radio-button-morph))
+  (let* ((ext (extent morph))
+         (h (if ext (y ext) 22))
+         (bs (box-size morph))
+         (r (/ bs 2.0))
+         (cx (+ 2 r))
+         (cy (max r (/ h 2.0)))
+         (selected-p (and (state-selector morph)
+                          (funcall (state-selector morph))))
+         (fill (cond
+                 ((is-pressed morph) "red")
+                 ((mouse-is-over morph) (mouse-over-color morph))
+                 (t (color morph)))))
+    ;; Outer circle
+    (cairo:new-sub-path)
+    (cairo:arc cx cy r 0.0 (* 2.0 pi))
+    (set-rgba fill)
+    (cairo:fill-preserve)
+    (set-rgba (border-color morph))
+    (cairo:set-line-width 1.5)
+    (cairo:stroke)
+    ;; Inner dot when selected
+    (when selected-p
+      (cairo:new-sub-path)
+      (cairo:arc cx cy (* r 0.5) 0.0 (* 2.0 pi))
+      (set-rgba "black")
+      (cairo:fill-path))
+    ;; Label text to the right
+    (let ((lbl (label morph)))
+      (when (and lbl (plusp (length lbl)))
+        (render-prepare-to-show-text morph)
+        (multiple-value-bind (family size slant weight default-color)
+            (resolve-font-spec morph)
+          (declare (ignore family slant weight))
+          (set-rgba default-color)
+          (cairo:move-to (+ 2 bs 8) (font-baseline-y size))
+          (cairo:show-text lbl))))))
+
 (defun draw-button-label (morph text)
   "Draw TEXT centered horizontally and vertically inside MORPH's extent."
   (render-prepare-to-show-text morph)
