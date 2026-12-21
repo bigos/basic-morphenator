@@ -33,6 +33,8 @@
    #:image-morph
    #:pluggable-button-morph
    #:checkbox-morph
+   #:radio-button-morph
+   #:radio-group
    #:pluggable-scroll-pane
    #:text-model-morph
    #:message-send
@@ -91,6 +93,12 @@
    #:mouse-over-color
    #:box-size
    #:checked-color
+   #:radio-group
+   #:radio-value
+   #:buttons
+   #:selected-button
+   #:selected-value
+   #:on-change
    #:text
    #:cursor-pos
    #:selection-start
@@ -187,6 +195,10 @@
    #:active-menus
    #:update-tooltip-anchor
    #:clear-tooltip-anchor
+
+   ;; Radio buttons
+   #:select-radio-button
+   #:make-radio-button
 
    ;; List
    #:pluggable-list-morph
