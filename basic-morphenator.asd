@@ -25,7 +25,7 @@
   :in-order-to ((test-op (test-op "basic-morphenator/tests"))))
 
 (defsystem "basic-morphenator/tests"
-  :depends-on (#:basic-morphenator #:fiveam)
+  :depends-on (#:basic-morphenator #:fiveam #:the-gui-system-name)
   :pathname "tests/"
   :serial T
   :components ((:file "test-packages")
