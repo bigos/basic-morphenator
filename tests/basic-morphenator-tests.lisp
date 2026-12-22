@@ -76,7 +76,7 @@
     (is (null (gethash tm bm::*text-width-caches*)))
     (bm::ensure-prefix-widths tm (bm:widget-text tm))
     (is-true (gethash tm bm::*text-width-caches*))
-    (bm:invalidate-text-metrics tm)
+    (bm::invalidate-text-metrics tm)
     (is (null (gethash tm bm::*text-width-caches*)))))
 
 (test invalidate-text-metrics-clears-cached-widths-2
@@ -86,7 +86,7 @@
                            :extent (make-instance 'bm:extent :x 200 :y 40))))
     (bm::ensure-prefix-widths tm "hello world")
     (is-true (gethash tm bm::*text-width-caches*))
-    (bm:invalidate-text-metrics tm)
+    (bm::invalidate-text-metrics tm)
     (is (null (gethash tm bm::*text-width-caches*)))
     (is (string= "hello world" (bm:widget-text tm)))))
 
@@ -524,12 +524,12 @@
     ;; t0 + 100: alarm not due (+500), step not due (+200)
     (is-false (bm:advance-world-clock world (+ t0 100)))
     (is (= (+ t0 100) (bm:last-cycle-time world)))
-    (is-false (bm:last-cycle-had-any-event world))
+    (is-false (bm::last-cycle-had-any-event world))
     (is-false (bm:world-needs-redraw-p world))
 
     ;; t0 + 500: alarm fires and step runs (500 >= 200)
     (is-true (bm:advance-world-clock world (+ t0 500)))
     (is-true fired)
     (is (= 1 (ticks ticker)))
-    (is-true (bm:last-cycle-had-any-event world))
+    (is-true (bm::last-cycle-had-any-event world))
     (is-true (bm:world-needs-redraw-p world))))
