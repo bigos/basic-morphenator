@@ -143,6 +143,7 @@
    #:reset-damage-recorder
    #:refresh-world-labels
    #:active-tooltip-morph
+   #:morph-has-focus-p
 
    ;; Events, focus, stepping & text helpers
    #:process-mouse-over
