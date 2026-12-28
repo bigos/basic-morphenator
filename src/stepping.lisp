@@ -96,19 +96,15 @@
   nil)
 
 (defmethod run-alarms ((world world-morph) &optional (now-ms (morphic-now-ms)))
-  (let ((fired-p nil)
-        (remaining '()))
-    (sort-world-alarms world)
-    (dolist (alarm (alarms world))
-      (let ((due (or (schedule-time alarm) 0)))
-        (if (<= due now-ms)
-            (progn
-              (invoke-message-send alarm)
-              (setf fired-p t))
-            (push alarm remaining))))
-    (setf (alarms world) (nreverse remaining)
+  (sort-world-alarms world)
+  (let ((due (remove-if-not (lambda (a) (<= (or (schedule-time a) 0) now-ms))
+                            (alarms world))))
+    ;; Remove due alarms before running them, so that alarms they schedule or
+    ;; cancel are not overwritten afterwards.
+    (setf (alarms world) (remove-if (lambda (a) (member a due)) (alarms world))
           (last-alarm-time world) now-ms)
-    fired-p))
+    (mapc #'invoke-message-send due)
+    (not (null due))))
 
 (defmethod run-steps ((world world-morph) &optional (now-ms (morphic-now-ms)))
   (let ((changed-p nil))
