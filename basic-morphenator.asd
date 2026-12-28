@@ -31,7 +31,8 @@
   :components ((:file "test-packages")
                (:file "basic-morphenator-tests"))
   :perform (test-op (op c)
-                    (uiop:symbol-call :fiveam :run!
-                                      (uiop:find-symbol*
-                                       :basic-morphenator-suite
-                                       :basic-morphenator-test))))
+             (unless (uiop:symbol-call :fiveam :run!
+                                       (uiop:find-symbol*
+                                        :basic-morphenator-suite
+                                        :basic-morphenator-test))
+               (error "basic-morphenator tests failed"))))
