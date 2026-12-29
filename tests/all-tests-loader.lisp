@@ -1,6 +1,6 @@
 ;;; in this folder, run with:
-;; cd ~/Programming/Lisp/basic-morphenator/tests/
-;; sbcl --load ./all-tests-loader.lisp
+;;; cd ~/Programming/Lisp/basic-morphenator/tests/
+;;; sbcl --load ./all-tests-loader.lisp
 
 (ql:quickload :basic-morphenator/tests)
 
@@ -10,7 +10,7 @@
 
 (setf 5am:*on-error* (if (in-repl-p) :debug :backtrace))
 
-(let ((ok (5am:run! 'basic-morphenator-test:basic-morphenator-suite)))
+(let ((ok (basic-morphenator-test:run-the-tests)))
   (if (in-repl-p)
       (warn "Finished running basic-morphenator tests in REPL (all passed: ~A)" ok)
       (progn

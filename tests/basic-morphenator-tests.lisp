@@ -2,6 +2,11 @@
 
 (in-package #:basic-morphenator-test)
 
+(def-suite basic-morphenator-suite
+  :description "Framework-only tests for basic-morphenator (no GTK window, no scenes).")
+
+(in-suite basic-morphenator-suite)
+
 ;;; =========================== fixtures =======================================
 (def-fixture prepare-variables (n)
   (let ((a n)
@@ -18,11 +23,6 @@
     (is (eq b 2))
     (is (eq c 3))
     (is (eq (+ a b c) expected))))
-
-(def-suite basic-morphenator-suite
-  :description "Framework-only tests for basic-morphenator (no GTK window, no scenes).")
-
-(in-suite basic-morphenator-suite)
 
 ;;; ======================= input helpers ======================================
 (test printable-input-validation
