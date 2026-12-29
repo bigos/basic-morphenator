@@ -15,6 +15,3 @@
   (let ((results (run 'basic-morphenator-suite)))
     (explain! results)
     (results-status results)))
-
-(defun run-all-tests ()
-  (run-the-tests))
