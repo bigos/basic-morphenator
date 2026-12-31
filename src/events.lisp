@@ -53,6 +53,133 @@
         (not (null (funcall sel)))
         t)))
 
+;;; ---------------- scrollbar helpers & event handling ------------------------
+(defun scrollbar-track-length (sb)
+  (let ((ext (and (typep sb 'boxed-morph) (extent sb))))
+    (if (eq (orientation sb) :horizontal)
+        (max 0.0d0 (float (or (and ext (x ext)) 0) 0.0d0))
+        (max 0.0d0 (float (or (and ext (y ext)) 0) 0.0d0)))))
+
+(defmethod scrollbar-max-scroll ((sb scrollbar-morph))
+  (max 0.0d0
+       (float (- (or (content-extent sb) 0)
+                 (or (viewport-extent sb) 0))
+              0.0d0)))
+
+(defmethod scrollbar-thumb-metrics ((sb scrollbar-morph))
+  (let* ((track-len (scrollbar-track-length sb))
+         (content (max 0.0d0 (float (or (content-extent sb) 0) 0.0d0)))
+         (viewport (max 0.0d0 (float (or (viewport-extent sb) 0) 0.0d0)))
+         (max-scroll (scrollbar-max-scroll sb))
+         (val (max 0.0d0 (min max-scroll (float (or (scroll-value sb) 0) 0.0d0))))
+         (min-thumb (min track-len (max 6.0d0 (float (or (min-thumb-size sb) 18) 0.0d0))))
+         (thumb-size (if (or (<= content 0.0d0)
+                             (<= content viewport)
+                             (<= max-scroll 0.0d0))
+                         track-len
+                         (max min-thumb
+                              (min track-len
+                                   (* track-len (/ viewport content))))))
+         (travel (max 0.0d0 (- track-len thumb-size)))
+         (thumb-pos (if (and (plusp travel) (plusp max-scroll))
+                        (* travel (/ val max-scroll))
+                        0.0d0)))
+    (values thumb-pos thumb-size track-len max-scroll)))
+
+(defmethod set-scrollbar-range ((sb scrollbar-morph) content-extent viewport-extent
+                                &key page-size step-size)
+  (setf (content-extent sb) (max 0 (or content-extent 0))
+        (viewport-extent sb) (max 0 (or viewport-extent 0)))
+  (when page-size
+    (setf (page-size sb) (max 1 page-size)))
+  (when step-size
+    (setf (step-size sb) (max 1 step-size)))
+  (let ((max-scroll (scrollbar-max-scroll sb)))
+    (setf (scroll-value sb)
+          (max 0.0d0 (min max-scroll (float (or (scroll-value sb) 0) 0.0d0)))))
+  (scroll-value sb))
+
+(defmethod set-scrollbar-value ((sb scrollbar-morph) value &key (notify-p t))
+  (let* ((max-scroll (scrollbar-max-scroll sb))
+         (old-val (float (or (scroll-value sb) 0) 0.0d0))
+         (clamped (max 0.0d0 (min max-scroll (float (or value 0) 0.0d0)))))
+    (setf (scroll-value sb) clamped)
+    (when (and notify-p (/= clamped old-val))
+      (let ((cb (on-scroll sb)))
+        (when (functionp cb)
+          (funcall cb sb clamped))))
+    clamped))
+
+(defmethod scroll-by-delta ((sb scrollbar-morph) delta &key (notify-p t))
+  (set-scrollbar-value sb (+ (float (or (scroll-value sb) 0) 0.0d0)
+                             (float (or delta 0) 0.0d0))
+                       :notify-p notify-p))
+
+(defun %scrollbar-axis-coords (sb x y)
+  (multiple-value-bind (gx gy) (morph-global-offset sb)
+    (if (eq (orientation sb) :horizontal)
+        (- x gx)
+        (- y gy))))
+
+(defun %scrollbar-value-from-thumb-pos (sb thumb-pos)
+  (multiple-value-bind (_old-pos thumb-size track-len max-scroll)
+      (scrollbar-thumb-metrics sb)
+    (declare (ignore _old-pos))
+    (let ((travel (- track-len thumb-size)))
+      (if (or (<= travel 0.0d0) (<= max-scroll 0.0d0))
+          0.0d0
+          (* max-scroll (/ (max 0.0d0 (min travel thumb-pos)) travel))))))
+
+(defmethod handle-event-mouse-button ((sb scrollbar-morph) (event symbol) button x y)
+  (let ((w (morph-target-world sb)))
+    (case event
+      (:pressed
+       (when (eql button 1)
+         (multiple-value-bind (gx gy) (morph-global-offset sb)
+           (let* ((coord (%scrollbar-axis-coords sb x y))
+                  (local-x (- x gx))
+                  (local-y (- y gy))
+                  (ext (extent sb))
+                  (inside-p (and ext
+                                 (<= 0 local-x) (< local-x (x ext))
+                                 (<= 0 local-y) (< local-y (y ext)))))
+             (multiple-value-bind (thumb-pos thumb-size track-len max-scroll)
+                 (scrollbar-thumb-metrics sb)
+               (declare (ignore track-len))
+               (when (and inside-p (plusp max-scroll))
+                 (if (and (>= coord thumb-pos)
+                          (<= coord (+ thumb-pos thumb-size)))
+                     (progn
+                       (setf (dragging-p sb) t
+                             (drag-offset sb) (- coord thumb-pos))
+                       (when w
+                         (setf (pressed-morph w) sb)))
+                     (let* ((page (max 1.0d0 (float (or (page-size sb) 10) 0.0d0)))
+                            (delta (if (< coord thumb-pos) (- page) page)))
+                       (scroll-by-delta sb delta :notify-p t)))
+                 (record-morph-damage sb)))))))
+       t)
+      (:released
+       (when (eql button 1)
+         (let ((was-dragging (dragging-p sb)))
+           (setf (dragging-p sb) nil
+                 (drag-offset sb) 0)
+           (when (and w (eq (pressed-morph w) sb))
+             (setf (pressed-morph w) nil))
+           (when was-dragging
+             (record-morph-damage sb))))
+       t)
+    (otherwise nil)))
+
+(defmethod handle-event-mouse-motion ((sb scrollbar-morph) x y)
+  (when (dragging-p sb)
+    (let* ((coord (%scrollbar-axis-coords sb x y))
+           (desired-thumb-pos (- coord (drag-offset sb)))
+           (new-val (%scrollbar-value-from-thumb-pos sb desired-thumb-pos)))
+      (set-scrollbar-value sb new-val :notify-p t)
+      (record-morph-damage sb)
+      t)))
+
 ;;; ---------------- list state & helpers --------------------------------------
 (defun list-items (morph)
   "Return the sequence of items displayed by PLUGGABLE-LIST-MORPH."
