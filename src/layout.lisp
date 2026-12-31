@@ -52,8 +52,12 @@ after BODY completes."
     (unregister-step world submorph)
     (let ((pressed (pressed-morph world)))
       (when (and pressed (morph-ancestor-p pressed submorph))
-        (setf (is-pressed pressed) nil
-              (pressed-morph world) nil)))
+        (if (typep pressed 'scrollbar-morph)
+            (setf (dragging-p pressed) nil
+                  (drag-offset pressed) 0)
+            (when (slot-exists-p pressed 'is-pressed)
+              (setf (is-pressed pressed) nil)))
+        (setf (pressed-morph world) nil)))
     (let ((focus (world-keyboard-focus world)))
       (when (and focus (morph-ancestor-p focus submorph))
         (setf (world-keyboard-focus world) nil)))
@@ -310,3 +314,67 @@ remaining main-axis space evenly across inner gaps."
           (layout-tally-children subs dir)
         (layout-fit-cross-axis morph dir max-child-w max-child-h)
         (layout-place-children morph subs dir fixed-sum prop-sum)))))
+
+;;; =============== pluggable-scroll-pane L-shaped layout ====================
+(defun %scroll-bar-visible-p (pane bar orientation)
+  "Return T if BAR should be visible in PANE for ORIENTATION (:VERTICAL or :HORIZONTAL)."
+  (declare (ignore orientation))
+  (when (and bar (typep bar 'boxed-morph))
+    (let* ((mode (and (slot-boundp pane 'hides-scroll-bars)
+                      (hides-scroll-bars pane)))
+           (content (or (content-extent bar) 0))
+           (viewport (or (viewport-extent bar) 0))
+           (needs-scroll (> content viewport)))
+      (ecase mode
+        ((nil :never) t)
+        ((t :auto) needs-scroll)
+        (:always t)
+        (:hidden nil)))))
+
+(defmethod layout-submorphs ((pane pluggable-scroll-pane))
+  (let* ((ext (ensure-extent pane))
+         (w (max 0 (or (x ext) 0)))
+         (h (max 0 (or (y ext) 0)))
+         (vbar (and (slot-boundp pane 'v-scroll-bar) (v-scroll-bar pane)))
+         (hbar (and (slot-boundp pane 'h-scroll-bar) (h-scroll-bar pane)))
+         (scroller (and (slot-boundp pane 'scroller) (scroller pane)))
+         (v-thick (if vbar (max 1 (round (or (thickness vbar) 14))) 14))
+         (h-thick (if hbar (max 1 (round (or (thickness hbar) 14))) 14))
+         (show-v (and vbar (%scroll-bar-visible-p pane vbar :vertical)))
+         (show-h (and hbar (%scroll-bar-visible-p pane hbar :horizontal)))
+         (vw (max 0 (- w (if show-v v-thick 0))))
+         (vh (max 0 (- h (if show-h h-thick 0)))))
+    (when scroller
+      (let ((sext (ensure-extent scroller)))
+        (setf (x sext) vw
+              (y sext) vh))
+      (set-location-xy scroller 0 0)
+      (when (typep scroller 'scrollbar-morph)
+        nil)
+      (layout-submorphs scroller))
+    (when vbar
+      (let ((vext (ensure-extent vbar)))
+        (if show-v
+            (progn
+              (setf (x vext) v-thick
+                    (y vext) vh)
+              (set-location-xy vbar vw 0)
+              (setf (viewport-extent vbar) vh))
+            (progn
+              (setf (x vext) 0
+                    (y vext) 0
+                    (dragging-p vbar) nil
+                    (drag-offset vbar) 0)))))
+    (when hbar
+      (let ((hext (ensure-extent hbar)))
+        (if show-h
+            (progn
+              (setf (x hext) vw
+                    (y hext) h-thick)
+              (set-location-xy hbar 0 vh)
+              (setf (viewport-extent hbar) vw))
+            (progn
+              (setf (x hext) 0
+                    (y hext) 0
+                    (dragging-p hbar) nil
+                    (drag-offset hbar) 0)))))))

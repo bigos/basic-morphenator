@@ -29,7 +29,8 @@
   :pathname "tests/"
   :serial T
   :components ((:file "test-packages")
-               (:file "basic-morphenator-tests"))
+               (:file "basic-morphenator-tests")
+               (:file "scrollbar-tests"))
   :perform (test-op (op c)
              (unless (uiop:symbol-call :basic-morphenator-test :run-the-tests)
                (error "basic-morphenator tests failed"))))
