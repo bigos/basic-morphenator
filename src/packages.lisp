@@ -35,6 +35,7 @@
    #:checkbox-morph
    #:radio-button-morph
    #:radio-group
+   #:scrollbar-morph
    #:pluggable-scroll-pane
    #:text-model-morph
    #:message-send
@@ -104,6 +105,35 @@
    #:selection-start
    #:is-selecting
    #:scroll-x
+
+   ;; Scrollbar & scroll-pane accessors / protocol
+   #:orientation
+   #:scroll-value
+   #:content-extent
+   #:viewport-extent
+   #:step-size
+   #:page-size
+   #:thickness
+   #:min-thumb-size
+   #:dragging-p
+   #:drag-offset
+   #:track-color
+   #:thumb-color
+   #:thumb-hover-color
+   #:thumb-drag-color
+   #:thumb-hovered-p
+   #:on-scroll
+   #:scroll-pane
+   #:scroller
+   #:v-scroll-bar
+   #:h-scroll-bar
+   #:hides-scroll-bars
+   #:scrollbar-max-scroll
+   #:scrollbar-thumb-metrics
+   #:set-scrollbar-range
+   #:set-scrollbar-value
+   #:scroll-by-delta
+   #:handle-event-mouse-motion
 
    ;; Tree, geometry & layout operations
    #:add-morph
