@@ -57,7 +57,7 @@
     (cairo:show-text (or (label morph) ""))))
 
 (defun menu-text-width (text &optional (size 15))
-  (ceiling (safe-text-advance-width (list :family "Ubuntu Mono" :size size)
+  (ceiling (safe-text-advance-width (list :family "DejaVu Sans Mono" :size size)
                                     (or text ""))))
 
 (defun resize-menu-to-fit (menu)
@@ -98,7 +98,7 @@
          (header (make-instance 'label-morph
                                 :color "khaki"
                                 :emphasis :bold
-                                :font '(:family "Ubuntu Mono" :size 15 :color "black")
+                                :font '(:family "DejaVu Sans Monos" :size 15 :color "black")
                                 :extent (make-instance 'extent :x w :y 24)
                                 :contents text)))
     (add-morph menu header)
@@ -112,7 +112,7 @@
                               :menu menu
                               :color nil
                               :mouse-over-color "light sky blue"
-                              :font '(:family "Ubuntu Mono" :size 15 :color "black")
+                              :font '(:family "DejaVu Sans Mono" :size 15 :color "black")
                               :extent (make-instance 'extent :x w :y 24)
                               :label label
                               :tooltip tooltip

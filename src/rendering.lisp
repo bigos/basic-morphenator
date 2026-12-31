@@ -376,7 +376,7 @@
     button))
 
 (defun make-radio-button (group label value &key tooltip
-                                                (font '(:family "Ubuntu Mono" :size 15 :color "black")))
+                                                (font '(:family "DejaVu Sans Mono" :size 15 :color "black")))
   "Create a RADIO-BUTTON-MORPH bound to GROUP and VALUE."
   (let ((btn nil))
     (setf btn (make-instance 'radio-button-morph

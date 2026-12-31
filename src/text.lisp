@@ -1,7 +1,7 @@
 (declaim (optimize (speed 1) (safety 3) (debug 3)))
 (in-package #:basic-morphenator)
 
-(defparameter *default-font-family* "Ubuntu Mono")
+(defparameter *default-font-family* "DejaVu Sans Mono")
 (defparameter *default-font-size* 15)
 (defparameter *default-text-color* "black")
 
@@ -66,7 +66,7 @@
   "Measure STR width via cl-cairo2 when actively drawing, otherwise estimate from font size."
   (let* ((s (or str ""))
          (size (nth-value 1 (resolve-font-spec morph-or-plist)))
-         ;; Ubuntu Mono at size 15 is ~9px per character (~0.6 * size); adjust if your font differs.
+         ;; DejaVu Sans Mono at size 15 is ~9px per character (~0.6 * size); adjust if your font differs.
          (fallback (* (length s) size 0.6d0)))
     (if (zerop (length s))
         0.0d0
