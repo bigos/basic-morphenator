@@ -31,7 +31,7 @@
         (declare (ignore track-len))
         (when (and (plusp max-scroll) (> thumb-size 0))
           (let ((fill (cond
-                        ((dragging-p morph) (or (thumb-drag-color morph) "lime"))
+                        ((dragging-p morph) (or (thumb-drag-color morph) "gray"))
                         ((thumb-hovered-p morph) (or (thumb-hover-color morph) "dark gray"))
                         (t (or (thumb-color morph) "silver")))))
             (if (eq (orientation morph) :horizontal)
