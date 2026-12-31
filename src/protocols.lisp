@@ -61,10 +61,9 @@
 (defmethod mouse-leave ((morph pluggable-button-morph))
   (setf (mouse-is-over morph) nil))
 (defmethod mouse-enter ((morph scrollbar-morph))
-  (setf (mouse-is-over morph) t))
+  (setf (thumb-hovered-p morph) t))
 (defmethod mouse-leave ((morph scrollbar-morph))
-  (setf (mouse-is-over morph) nil
-        (thumb-hovered-p morph) nil))
+  (setf (thumb-hovered-p morph) nil))
 
 (defgeneric label-text (morph))
 (defmethod label-text ((morph label-morph))

@@ -32,8 +32,7 @@
         (when (and (plusp max-scroll) (> thumb-size 0))
           (let ((fill (cond
                         ((dragging-p morph) (or (thumb-drag-color morph) "dim gray"))
-                        ((or (thumb-hovered-p morph) (mouse-is-over morph))
-                         (or (thumb-hover-color morph) "dark gray"))
+                        ((thumb-hovered-p morph) (or (thumb-hover-color morph) "dark gray"))
                         (t (or (thumb-color morph) "silver")))))
             (if (eq (orientation morph) :horizontal)
                 (draw-box-rect thumb-pos 1 thumb-size (max 0 (- h 2)) fill)
