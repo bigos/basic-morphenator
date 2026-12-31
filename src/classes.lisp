@@ -194,7 +194,7 @@
    (track-color :std "gainsboro")
    (thumb-color :std "silver")
    (thumb-hover-color :std "dark gray")
-   (thumb-drag-color :std "dim gray")
+   (thumb-drag-color :std "gray")
    (thumb-hovered-p :std nil :type boolean)
    (on-scroll :std nil :type (or null function))))
 
