@@ -49,7 +49,8 @@
   (:method ((morph morph))
     (and (typep morph 'placed-morph)
          (not (null (tooltip morph)))))
-  (:method ((morph pluggable-button-morph)) t))
+  (:method ((morph pluggable-button-morph)) t)
+  (:method ((morph scrollbar-morph)) t))
 
 (defgeneric mouse-enter (morph)
   (:method ((morph morph)) nil))
@@ -59,6 +60,11 @@
   (setf (mouse-is-over morph) t))
 (defmethod mouse-leave ((morph pluggable-button-morph))
   (setf (mouse-is-over morph) nil))
+(defmethod mouse-enter ((morph scrollbar-morph))
+  (setf (mouse-is-over morph) t))
+(defmethod mouse-leave ((morph scrollbar-morph))
+  (setf (mouse-is-over morph) nil
+        (thumb-hovered-p morph) nil))
 
 (defgeneric label-text (morph))
 (defmethod label-text ((morph label-morph))
@@ -68,6 +74,28 @@
 (defgeneric render-text-for-color (morph))
 (defmethod render-text-for-color ((morph label-morph))
   (or (label-text morph) ""))
+
+;;; ---------------- scrollbar & scroll-pane protocol -----------------------
+(defgeneric scrollbar-max-scroll (scrollbar)
+  (:documentation "Return the maximum non-negative scroll offset for SCROLLBAR."))
+
+(defgeneric scrollbar-thumb-metrics (scrollbar)
+  (:documentation "Return (VALUES thumb-pos thumb-size track-len max-scroll) for SCROLLBAR."))
+
+(defgeneric set-scrollbar-range (scrollbar content-extent viewport-extent &key page-size step-size)
+  (:documentation "Update SCROLLBAR's content/viewport extents and clamp SCROLL-VALUE."))
+
+(defgeneric set-scrollbar-value (scrollbar value &key notify-p)
+  (:documentation "Clamp and set SCROLLBAR's SCROLL-VALUE; invoke ON-SCROLL when NOTIFY-P."))
+
+(defgeneric scroll-by-delta (scrollbar delta &key notify-p)
+  (:documentation "Adjust SCROLLBAR's SCROLL-VALUE by DELTA, clamping to valid range."))
+
+(defgeneric handle-event-mouse-motion (morph x y)
+  (:documentation "Handle pointer motion to (X, Y) in global coordinates.")
+  (:method ((morph morph) x y)
+    (declare (ignore x y))
+    nil))
 
 ;;; ---------------- hit-testing primitives -----------------------------------
 (defun morph-rect-in-viewport-p (dx dy w h vw vh)
