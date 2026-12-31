@@ -157,7 +157,7 @@
                      (let* ((page (max 1.0d0 (float (or (page-size sb) 10) 0.0d0)))
                             (delta (if (< coord thumb-pos) (- page) page)))
                        (scroll-by-delta sb delta :notify-p t)))
-                 (record-morph-damage sb)))))))
+                 (record-morph-damage sb))))))
        t)
       (:released
        (when (eql button 1)
@@ -169,7 +169,7 @@
            (when was-dragging
              (record-morph-damage sb))))
        t)
-    (otherwise nil)))
+      (otherwise nil))))
 
 (defmethod handle-event-mouse-motion ((sb scrollbar-morph) x y)
   (when (dragging-p sb)
@@ -264,8 +264,12 @@
 (defun release-world-pressed-morph (world)
   (when (and world (pressed-morph world))
     (let ((prev (pressed-morph world)))
-      (setf (is-pressed prev) nil
-            (pressed-morph world) nil)
+      (if (typep prev 'scrollbar-morph)
+          (setf (dragging-p prev) nil
+                (drag-offset prev) 0)
+          (when (slot-exists-p prev 'is-pressed)
+            (setf (is-pressed prev) nil)))
+      (setf (pressed-morph world) nil)
       (record-morph-damage prev))))
 
 (defun handle-unhandled-mouse-button (morph event x y world)
