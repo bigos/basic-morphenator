@@ -98,7 +98,7 @@
          (header (make-instance 'label-morph
                                 :color "khaki"
                                 :emphasis :bold
-                                :font '(:family "DejaVu Sans Monos" :size 15 :color "black")
+                                :font '(:family "DejaVu Sans Mono" :size 15 :color "black")
                                 :extent (make-instance 'extent :x w :y 24)
                                 :contents text)))
     (add-morph menu header)
